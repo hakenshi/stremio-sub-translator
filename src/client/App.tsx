@@ -3,7 +3,7 @@ import { ProjectsView } from "./components/ProjectsView";
 import { QueueView } from "./components/QueueView";
 import { QuickBar } from "./components/QuickBar";
 import { SettingsView } from "./components/SettingsView";
-import { ShowView } from "./components/ShowView";
+import { ShowView, type EpisodeTab } from "./components/ShowView";
 import { Sidebar } from "./components/Sidebar";
 import { buildShowGroups } from "./groupShows";
 import type { DrawerTab, QueueFilter, StatusResponse, TabId } from "./types";
@@ -24,7 +24,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
 
   const [selectedShowId, setSelectedShowId] = useState<string | null>(null);
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
-  const [epSubTab, setEpSubTab] = useState<"console" | "metrics">("metrics");
+  const [epSubTab, setEpSubTab] = useState<EpisodeTab>("subtitle");
 
   const [toast, setToast] = useState<{ msg: string; visible: boolean }>({
     msg: "",
@@ -76,7 +76,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
     setActiveTab("shows");
     setSelectedShowId(imdbId);
     setSelectedVideoId(videoId ?? null);
-    setEpSubTab(tab === "console" ? "console" : "metrics");
+    setEpSubTab(tab === "console" ? "console" : "subtitle");
   }, []);
 
   const handleSelectTab = useCallback((tab: TabId) => {
@@ -158,15 +158,17 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
         />
 
         <div class="min-w-0 flex flex-col overflow-hidden">
-          <header class="px-5 md:px-10 py-4 shrink-0">
-            <QuickBar
-              onToast={showToast}
-              onEnqueued={(msg) => {
-                showToast(msg);
-                void refresh();
-              }}
-            />
-          </header>
+          {!(activeTab === "shows" && selectedShow) && (
+            <header class="px-5 md:px-10 py-4 shrink-0">
+              <QuickBar
+                onToast={showToast}
+                onEnqueued={(msg) => {
+                  showToast(msg);
+                  void refresh();
+                }}
+              />
+            </header>
+          )}
 
           {activeTab === "shows" && selectedShow && (
             <ShowView

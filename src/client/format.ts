@@ -54,6 +54,34 @@ export function posterUrl(imdbId: string): string {
   return `https://images.metahub.space/poster/small/${encodeURIComponent(imdbId)}/img`;
 }
 
+export function backdropUrl(imdbId: string): string {
+  return `https://images.metahub.space/background/medium/${encodeURIComponent(imdbId)}/img`;
+}
+
+export interface PreviewCue {
+  index: string;
+  time: string;
+  text: string;
+}
+
+export function parseSrtPreview(srt: string): PreviewCue[] {
+  const blocks = srt.replace(/\r\n/g, "\n").trim().split(/\n\n+/);
+  const out: PreviewCue[] = [];
+  for (const block of blocks) {
+    const lines = block.split("\n");
+    if (lines.length < 2) continue;
+    const hasNum = /^\d+$/.test(lines[0].trim());
+    const timeLine = (hasNum ? lines[1] : lines[0]) || "";
+    const textLines = hasNum ? lines.slice(2) : lines.slice(1);
+    const start = timeLine.split("-->")[0]?.trim().replace(/,\d+$/, "") || "";
+    const text = textLines.join("\n").replace(/<[^>]+>/g, "").trim();
+    if (text) {
+      out.push({ index: hasNum ? lines[0].trim() : String(out.length + 1), time: start, text });
+    }
+  }
+  return out;
+}
+
 export function parseJsonArr<T>(raw: string | null | undefined): T[] {
   if (!raw) return [];
   try {
