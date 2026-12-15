@@ -1,0 +1,222 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { loadConfig } from "./config";
+import { SubtitleDB } from "./db";
+import { TranslationManager } from "./queue";
+import { OpenCodeTranslator } from "./translator";
+
+const config = loadConfig();
+const db = new SubtitleDB(config.dbPath);
+const translator = new OpenCodeTranslator(config);
+const manager = new TranslationManager(config, db, translator);
+
+const manifest = {
+  id: `org.local.stremio.auto.sub.${config.stremioLangCode}`,
+  version: "1.0.0",
+  name: `Auto Subtitles (${config.targetLang})`,
+  description: `Automatic integral subtitle translator (${config.targetLang}) powered by OpenCode SDK + SQLite.`,
+  resources: ["subtitles"],
+  types: ["movie", "series", "anime"],
+  idPrefixes: ["tt", "kitsu"],
+  catalogs: [],
+};
+
+const app = new Hono();
+
+app.use(
+  "*",
+  cors({
+    origin: "*",
+    allowMethods: ["GET", "POST", "DELETE", "HEAD", "OPTIONS"],
+    allowHeaders: ["*"],
+  })
+);
+
+app.get("/", (c) => c.json(manifest));
+app.get("/manifest.json", (c) => c.json(manifest));
+
+function parseExtraParams(extraRaw?: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!extraRaw) return out;
+  const cleaned = extraRaw.replace(/\.json$/i, "");
+  for (const pair of cleaned.split("&")) {
+    const eq = pair.indexOf("=");
+    if (eq === -1) continue;
+    const k = decodeURIComponent(pair.slice(0, eq));
+    const v = decodeURIComponent(pair.slice(eq + 1));
+    out[k] = v;
+  }
+  return out;
+}
+
+function handleSubtitlesRequest(mediaType: string, rawId: string, rawExtra?: string) {
+  const videoId = decodeURIComponent(rawId.replace(/\.json$/i, ""));
+  const extra = parseExtraParams(rawExtra);
+  const filenameHint = extra.filename;
+
+  // Kick off current episode + full season prefetch immediately in background
+  void manager
+    .ensureEpisode({
+      mediaType,
+      videoId,
+      filenameHint,
+      triggerSeasonPrefetch: true,
+    })
+    .catch((err) => {
+      console.warn(`[http] Background trigger failed for ${videoId}: ${err?.message ?? err}`);
+    });
+
+  const qs = new URLSearchParams({ type: mediaType });
+  if (filenameHint) qs.set("filename", filenameHint);
+
+  const srtUrl = `${config.publicBaseUrl}/srt/${encodeURIComponent(videoId)}.srt?${qs.toString()}`;
+  const isCached = Boolean(manager.getCached(videoId));
+
+  return {
+    subtitles: [
+      {
+        id: `auto-${config.stremioLangCode}-${videoId}${isCached ? "-cached" : ""}`,
+        lang: config.stremioLangCode,
+        url: srtUrl,
+      },
+    ],
+  };
+}
+
+app.get("/subtitles/:type/:id", (c) => {
+  const mediaType = decodeURIComponent(c.req.param("type"));
+  const rawId = c.req.param("id");
+  c.header("Cache-Control", "no-cache");
+  return c.json(handleSubtitlesRequest(mediaType, rawId));
+});
+
+app.get("/subtitles/:type/:id/:extra", (c) => {
+  const mediaType = decodeURIComponent(c.req.param("type"));
+  const rawId = c.req.param("id");
+  const rawExtra = c.req.param("extra");
+  c.header("Cache-Control", "no-cache");
+  return c.json(handleSubtitlesRequest(mediaType, rawId, rawExtra));
+});
+
+app.get("/srt/:id", async (c) => {
+  const rawId = c.req.param("id");
+  const videoId = decodeURIComponent(rawId.replace(/\.srt$/i, ""));
+  const mediaType = c.req.query("type") || (videoId.includes(":") ? "series" : "movie");
+  const filenameHint = c.req.query("filename") || undefined;
+
+  try {
+    const rec = await manager.ensureEpisode({
+      mediaType,
+      videoId,
+      filenameHint,
+      triggerSeasonPrefetch: true,
+    });
+    return new Response(rec.srt_content, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "Access-Control-Allow-Origin": "*",
+      },
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return c.json({ error: msg }, 502);
+  }
+});
+
+// Management & Inspection REST API
+app.get("/api/health", (c) =>
+  c.json({
+    ok: true,
+    targetLang: config.targetLang,
+    stremioLangCode: config.stremioLangCode,
+    model: `${config.opencodeProvider}/${config.opencodeModel}`,
+    prefetchSeason: config.prefetchSeason,
+  })
+);
+
+app.get("/api/status", (c) =>
+  c.json({
+    queue: manager.getQueueSummary(),
+    jobs: db.listJobs(50),
+    subtitles: db.listSubtitles(100),
+  })
+);
+
+app.post("/api/translate/episode", async (c) => {
+  const body = await c.req.json<{
+    mediaType?: string;
+    videoId: string;
+    filename?: string;
+    prefetchSeason?: boolean;
+  }>();
+  if (!body?.videoId) {
+    return c.json({ error: "videoId is required (e.g. tt2321542:1:1)" }, 400);
+  }
+  const mediaType = body.mediaType || (body.videoId.includes(":") ? "series" : "movie");
+  try {
+    const rec = await manager.ensureEpisode({
+      mediaType,
+      videoId: body.videoId,
+      filenameHint: body.filename,
+      triggerSeasonPrefetch: body.prefetchSeason ?? config.prefetchSeason,
+    });
+    return c.json({
+      videoId: rec.video_id,
+      showTitle: rec.show_title,
+      sourceLang: rec.source_lang,
+      sourceKind: rec.source_kind,
+      syncOffset: rec.sync_offset,
+      cueCount: rec.cue_count,
+      targetLang: rec.target_lang,
+    });
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : String(err) }, 500);
+  }
+});
+
+app.post("/api/translate/season", async (c) => {
+  const body = await c.req.json<{
+    imdbId: string;
+    season: number;
+    mediaType?: string;
+  }>();
+  if (!body?.imdbId || !body?.season) {
+    return c.json({ error: "imdbId and season are required" }, 400);
+  }
+  const mediaType = body.mediaType || "series";
+  const enqueued = await manager.enqueueSeason(mediaType, `${body.imdbId}:${body.season}:0`);
+  return c.json({ imdbId: body.imdbId, season: body.season, enqueued });
+});
+
+app.delete("/api/subtitles/:videoId", (c) => {
+  const videoId = decodeURIComponent(c.req.param("videoId"));
+  db.deleteSubtitle(videoId, config.targetLang);
+  return c.json({ deleted: videoId, targetLang: config.targetLang });
+});
+
+// Graceful shutdown
+function shutdown() {
+  console.log("[server] Shutting down...");
+  translator.close();
+  db.close();
+  process.exit(0);
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
+
+const server = Bun.serve({
+  hostname: config.host,
+  port: config.port,
+  fetch: app.fetch,
+  idleTimeout: 255, // allow long single-flight episode translation awaits on /srt/:id
+});
+
+console.log(
+  `[server] Stremio Auto Subtitle Addon listening on http://${server.hostname}:${server.port}`
+);
+console.log(`[server] Install URL in Stremio: ${config.publicBaseUrl}/manifest.json`);
+console.log(
+  `[server] Model: ${config.opencodeProvider}/${config.opencodeModel} | Target: ${config.targetLang} (${config.stremioLangCode}) | DB: ${config.dbPath}`
+);

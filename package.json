@@ -1,0 +1,19 @@
+{
+  "name": "stremio-sub-translator",
+  "version": "1.0.0",
+  "description": "Automatic integral Stremio subtitle translator powered by Hono, Bun, SQLite, and OpenCode SDK.",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "bun run src/index.ts",
+    "typecheck": "bunx tsc --noEmit"
+  },
+  "dependencies": {
+    "@opencode-ai/sdk": "^1.19.6",
+    "hono": "^5.0.3"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.8.0"
+  }
+}

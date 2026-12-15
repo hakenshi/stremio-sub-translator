@@ -1,0 +1,27 @@
+services:
+  stremio-sub-translator:
+    build: .
+    container_name: stremio-sub-translator
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11479:11479"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "11479"
+      PUBLIC_BASE_URL: "http://127.0.0.1:11479"
+      TARGET_LANG: "${TARGET_LANG:-pt-BR}"
+      STREMIO_LANG_CODE: "${STREMIO_LANG_CODE:-pob}"
+      STRIP_HONORIFICS: "${STRIP_HONORIFICS:-true}"
+      OPENCODE_MODEL: "${OPENCODE_MODEL:-opencode/deepseek-v4.1-flash-free}"
+      STREMIO_SERVER_URL: "http://host.docker.internal:11470"
+      DB_PATH: "/data/subtitles.db"
+      PREFETCH_SEASON: "${PREFETCH_SEASON:-true}"
+      SEASON_CONCURRENCY: "${SEASON_CONCURRENCY:-2}"
+    volumes:
+      - ./data:/data
+      - opencode_data:/root/.local/share/opencode
+
+volumes:
+  opencode_data:

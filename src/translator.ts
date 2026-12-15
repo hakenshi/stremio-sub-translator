@@ -1,0 +1,473 @@
+import { createOpencodeClient, type OpencodeClient } from "@opencode-ai/sdk";
+import type { AppConfig } from "./config";
+import type { Cue } from "./parser";
+
+export interface TranslationOutput {
+  translations: Map<number, string>;
+  glossary?: string;
+}
+
+interface ManagedServer {
+  url: string;
+  password: string | null;
+  apiMode: "v2" | "v1";
+  v1Client?: OpencodeClient;
+  close: () => void;
+}
+
+const DISABLED_TOOLS: Record<string, boolean> = {
+  bash: false,
+  read: false,
+  write: false,
+  edit: false,
+  glob: false,
+  grep: false,
+  webfetch: false,
+  websearch: false,
+  task: false,
+  todowrite: false,
+  todoread: false,
+};
+
+function authHeaders(password: string | null): Record<string, string> {
+  const h: Record<string, string> = { "Content-Type": "application/json" };
+  if (password) {
+    h.Authorization = `Basic ${btoa(`opencode:${password}`)}`;
+  }
+  return h;
+}
+
+async function detectApiMode(baseUrl: string, password: string | null): Promise<"v2" | "v1"> {
+  try {
+    const res = await fetch(`${baseUrl}/api/session`, {
+      method: "GET",
+      headers: authHeaders(password),
+      signal: AbortSignal.timeout(3_000),
+    });
+    if (res.ok) return "v2";
+  } catch {
+    // fallback to v1
+  }
+  return "v1";
+}
+
+async function startManagedOpencodeServer(opts: {
+  hostname: string;
+  port: number;
+  model: string;
+  timeoutMs?: number;
+}): Promise<{ url: string; password: string | null; close: () => void }> {
+  const timeoutMs = opts.timeoutMs ?? 20_000;
+  const proc = Bun.spawn(
+    ["opencode", "serve", `--hostname=${opts.hostname}`, `--port=${opts.port}`],
+    {
+      stdout: "pipe",
+      stderr: "pipe",
+      env: {
+        ...process.env,
+        OPENCODE_CONFIG_CONTENT: JSON.stringify({ model: opts.model }),
+      },
+    }
+  );
+
+  let url: string | null = null;
+  let password: string | null = null;
+  let captured = "";
+  const deadline = Date.now() + timeoutMs;
+
+  const readStream = async (stream: ReadableStream<Uint8Array> | null) => {
+    if (!stream) return;
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        captured += decoder.decode(value, { stream: true });
+        for (const line of captured.split(/\r?\n/)) {
+          if (!url) {
+            const m = line.match(/server listening on\s+(https?:\/\/[^\s]+)/i);
+            if (m) url = m[1];
+          }
+          if (!password) {
+            const pm = line.match(/server password\s+([^\s]+)/i);
+            if (pm) password = pm[1];
+          }
+        }
+      }
+    } catch {
+      // stream closed on shutdown
+    }
+  };
+
+  void readStream(proc.stdout);
+  void readStream(proc.stderr);
+
+  while (Date.now() < deadline) {
+    if (url) {
+      await Bun.sleep(150);
+      return {
+        url,
+        password,
+        close: () => {
+          try {
+            proc.kill();
+          } catch {}
+        },
+      };
+    }
+    if (proc.exitCode !== null) {
+      throw new Error(`opencode serve exited early (${proc.exitCode}): ${captured.trim()}`);
+    }
+    await Bun.sleep(50);
+  }
+
+  try {
+    proc.kill();
+  } catch {}
+  throw new Error(`Timed out waiting for opencode serve after ${timeoutMs}ms. Output: ${captured.trim()}`);
+}
+
+export class OpenCodeTranslator {
+  private server: ManagedServer | null = null;
+  private initPromise: Promise<ManagedServer> | null = null;
+
+  constructor(private config: AppConfig) {}
+
+  async ensureServer(): Promise<ManagedServer> {
+    if (this.server) return this.server;
+    if (this.initPromise) return this.initPromise;
+
+    this.initPromise = (async () => {
+      let url: string;
+      let password: string | null;
+      let close = () => {};
+
+      if (this.config.opencodeServerUrl) {
+        url = this.config.opencodeServerUrl.replace(/\/+$/, "");
+        password = process.env.OPENCODE_SERVER_PASSWORD || null;
+      } else {
+        const srv = await startManagedOpencodeServer({
+          hostname: "127.0.0.1",
+          port: this.config.opencodePort,
+          model: `${this.config.opencodeProvider}/${this.config.opencodeModel}`,
+        });
+        url = srv.url.replace(/\/+$/, "");
+        password = srv.password;
+        close = srv.close;
+      }
+
+      const apiMode = await detectApiMode(url, password);
+      const managed: ManagedServer = {
+        url,
+        password,
+        apiMode,
+        close,
+      };
+      if (apiMode === "v1") {
+        managed.v1Client = createOpencodeClient({
+          baseUrl: url,
+          headers: authHeaders(password),
+        });
+      }
+
+      this.server = managed;
+      console.log(
+        `[translator] OpenCode ready at ${url} (api=${apiMode}, model=${this.config.opencodeProvider}/${this.config.opencodeModel})`
+      );
+      return managed;
+    })();
+
+    try {
+      return await this.initPromise;
+    } catch (err) {
+      this.initPromise = null;
+      throw err;
+    }
+  }
+
+  close() {
+    this.server?.close();
+    this.server = null;
+    this.initPromise = null;
+  }
+
+  private buildInstructions(
+    showTitle: string,
+    sourceLang: string,
+    glossary: string | null,
+    wantGlossary: boolean
+  ): string {
+    const honorificRule = this.config.stripHonorifics
+      ? `NEVER leave Japanese honorific suffixes (-san, -chan, -kun, -sama, -senpai, -sensei) attached to names. Adapt social register naturally into ${this.config.targetLang} (drop the suffix for peers/friends, or use natural equivalents only when genuinely needed).`
+      : `Keep original honorifics when natural for the character's speech.`;
+
+    const glossarySection = glossary
+      ? `\nSERIES GLOSSARY (use these names & terms 100% consistently):\n${glossary}\n`
+      : "";
+
+    const glossaryRequest = wantGlossary
+      ? `\nAfter the last translated cue line, append a brief glossary of recurring character names and special terms (max 15 lines) wrapped strictly in:\n<GLOSSARY>\nOriginal = Translated\n</GLOSSARY>`
+      : "";
+
+    return `You are an expert subtitle translator producing natural, INTEGRAL subtitles in ${this.config.targetLang}.
+Do NOT use any tools, do NOT inspect files, and do NOT run commands—reply directly with the translated text only.
+Show: "${showTitle}" | Source language: ${sourceLang} | Target language: ${this.config.targetLang}.
+
+CORE RULES:
+1. INTEGRAL FIDELITY: Translate 100% of every single cue line and nuance spoken in the original. NEVER summarize, condense, omit, censor, or soften dialogue.
+2. NATURAL SPOKEN ${this.config.targetLang.toUpperCase()} (NEVER LITERAL / ROBOTIC): Translate idioms, humor, cadence, and character voice naturally as people actually speak. Avoid stiff word-for-word machine-translation phrasing.
+3. ${honorificRule}
+4. CLOSED CAPTIONS & FURIGANA: Source lines may include speaker tags like （六花） or furigana like 富樫(とがし). Use speaker tags to infer grammatical gender and tone accurately, then OMIT speaker tags, furigana, and full-width brackets （） from your output. Leave zero untranslated source-language characters.
+5. STRICT OUTPUT FORMAT:
+   - Input lines have the format: <id>|<text> (where \\n represents a subtitle line break).
+   - Output ONLY the translated lines in the EXACT same format: <id>|<translated text>
+   - Preserve every single numeric <id> on its own line. Use \\n for multi-line cues.
+   - Do NOT add explanations, markdown code fences, or extra commentary.${glossarySection}${glossaryRequest}`;
+  }
+
+  private async promptV2(
+    srv: ManagedServer,
+    instructions: string,
+    userText: string,
+    title: string
+  ): Promise<string> {
+    const headers = authHeaders(srv.password);
+    const noTimeoutFetch = (url: string, init: RequestInit) => {
+      const req = new Request(url, init);
+      // @ts-ignore Bun-specific disable idle timeout for long completions
+      req.timeout = false;
+      return fetch(req);
+    };
+
+    const createRes = await noTimeoutFetch(`${srv.url}/api/session`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ title }),
+    });
+    if (!createRes.ok) {
+      throw new Error(`OpenCode v2 session.create failed (${createRes.status}): ${await createRes.text()}`);
+    }
+    const created = (await createRes.json()) as { data?: { id?: string } };
+    const sessionId = created.data?.id;
+    if (!sessionId) {
+      throw new Error(`OpenCode v2 session.create returned no id: ${JSON.stringify(created)}`);
+    }
+
+    try {
+      // Explicitly select configured model on session (handles external servers too)
+      await noTimeoutFetch(`${srv.url}/api/session/${sessionId}/model`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          model: {
+            providerID: this.config.opencodeProvider,
+            id: this.config.opencodeModel,
+          },
+        }),
+      }).catch(() => {});
+
+      const fullPrompt = `${instructions}\n\n${userText}`;
+      const promptRes = await noTimeoutFetch(`${srv.url}/api/session/${sessionId}/prompt`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ text: fullPrompt }),
+      });
+      if (!promptRes.ok) {
+        throw new Error(`OpenCode v2 prompt failed (${promptRes.status}): ${await promptRes.text()}`);
+      }
+
+      const waitRes = await noTimeoutFetch(
+        `${srv.url}/api/experimental/session/${sessionId}/wait`,
+        { method: "POST", headers }
+      );
+      if (!waitRes.ok) {
+        throw new Error(`OpenCode v2 wait failed (${waitRes.status}): ${await waitRes.text()}`);
+      }
+
+      const msgRes = await noTimeoutFetch(`${srv.url}/api/session/${sessionId}/message`, {
+        method: "GET",
+        headers,
+      });
+      if (!msgRes.ok) {
+        throw new Error(`OpenCode v2 message.list failed (${msgRes.status}): ${await msgRes.text()}`);
+      }
+      const msgJson = (await msgRes.json()) as {
+        data?: Array<{
+          type?: string;
+          content?: Array<{ type?: string; text?: string }>;
+        }>;
+      };
+      const assistantMsg = (msgJson.data ?? []).find((m) => m.type === "assistant");
+      const text = (assistantMsg?.content ?? [])
+        .filter((p) => p.type === "text" && typeof p.text === "string")
+        .map((p) => p.text!)
+        .join("\n")
+        .trim();
+
+      if (!text) {
+        throw new Error(`OpenCode v2 returned empty assistant text.`);
+      }
+      return text;
+    } finally {
+      fetch(`${srv.url}/api/session/${sessionId}`, { method: "DELETE", headers }).catch(() => {});
+    }
+  }
+
+  private async promptV1(
+    srv: ManagedServer,
+    instructions: string,
+    userText: string,
+    title: string
+  ): Promise<string> {
+    const client = srv.v1Client!;
+    const created = await client.session.create({ body: { title } });
+    const sessionId = created.data?.id;
+    if (!sessionId) {
+      throw new Error(`OpenCode v1 session.create failed: ${JSON.stringify(created.error)}`);
+    }
+
+    try {
+      const resp = await client.session.prompt({
+        path: { id: sessionId },
+        body: {
+          model: {
+            providerID: this.config.opencodeProvider,
+            modelID: this.config.opencodeModel,
+          },
+          system: instructions,
+          tools: DISABLED_TOOLS,
+          parts: [{ type: "text", text: userText }],
+        },
+      });
+      if (resp.error) {
+        throw new Error(`OpenCode v1 prompt error: ${JSON.stringify(resp.error)}`);
+      }
+      const parts = resp.data?.parts ?? [];
+      const text = parts
+        .filter((p: any) => p?.type === "text" && typeof p.text === "string")
+        .map((p: any) => p.text)
+        .join("\n")
+        .trim();
+      if (!text) throw new Error("OpenCode v1 returned empty response.");
+      return text;
+    } finally {
+      client.session.delete({ path: { id: sessionId } }).catch(() => {});
+    }
+  }
+
+  private async promptOnce(instructions: string, userText: string, title: string): Promise<string> {
+    const srv = await this.ensureServer();
+    if (srv.apiMode === "v2") {
+      return this.promptV2(srv, instructions, userText, title);
+    }
+    return this.promptV1(srv, instructions, userText, title);
+  }
+
+  private parsePipeResponse(raw: string): {
+    map: Map<number, string>;
+    glossary?: string;
+  } {
+    let glossary: string | undefined;
+    let body = raw;
+    const gm = raw.match(/<GLOSSARY>([\s\S]*?)<\/GLOSSARY>/i);
+    if (gm) {
+      glossary = gm[1].trim();
+      body = raw.replace(gm[0], "").trim();
+    }
+
+    body = body.replace(/^```[^\n]*\n?/gm, "").replace(/```$/gm, "");
+
+    const map = new Map<number, string>();
+    for (const line of body.split(/\r?\n/)) {
+      const m = line.match(/^\s*(\d+)\s*\|\s*(.+)$/);
+      if (!m) continue;
+      const id = Number(m[1]);
+      const val = m[2].replace(/\\n/g, "\n").trim();
+      if (val) map.set(id, val);
+    }
+    return { map, glossary };
+  }
+
+  private encodeCues(cues: Cue[]): string {
+    return cues
+      .map((c) => `${c.id}|${c.text.replace(/\r?\n/g, "\\n")}`)
+      .join("\n");
+  }
+
+  async translateEpisode(opts: {
+    showTitle: string;
+    videoId: string;
+    sourceLang: string;
+    cues: Cue[];
+    glossary: string | null;
+  }): Promise<TranslationOutput> {
+    const allTranslations = new Map<number, string>();
+    let extractedGlossary: string | undefined;
+
+    const batchSize = this.config.maxCuesPerCall;
+    const batches: Cue[][] = [];
+    for (let i = 0; i < opts.cues.length; i += batchSize) {
+      batches.push(opts.cues.slice(i, i + batchSize));
+    }
+
+    let activeGlossary = opts.glossary;
+    for (let bi = 0; bi < batches.length; bi++) {
+      const batch = batches[bi];
+      const wantGlossary = !activeGlossary && bi === 0;
+      const instructions = this.buildInstructions(
+        opts.showTitle,
+        opts.sourceLang,
+        activeGlossary,
+        wantGlossary
+      );
+      const userPrompt = `Translate ALL ${batch.length} subtitle cues below into natural, integral ${this.config.targetLang}:\n\n${this.encodeCues(batch)}`;
+
+      const raw = await this.promptOnce(
+        instructions,
+        userPrompt,
+        `sub:${opts.videoId}:b${bi + 1}`
+      );
+      const parsed = this.parsePipeResponse(raw);
+      for (const [id, text] of parsed.map) {
+        allTranslations.set(id, text);
+      }
+      if (parsed.glossary) {
+        extractedGlossary = parsed.glossary;
+        activeGlossary = parsed.glossary;
+      }
+    }
+
+    // Targeted recovery pass if any cues were skipped
+    const missing = opts.cues.filter((c) => !allTranslations.has(c.id));
+    if (missing.length > 0 && missing.length <= 80) {
+      console.log(
+        `[translator] Recovering ${missing.length} missing cues for ${opts.videoId}...`
+      );
+      const instructions = this.buildInstructions(
+        opts.showTitle,
+        opts.sourceLang,
+        activeGlossary,
+        false
+      );
+      const raw = await this.promptOnce(
+        instructions,
+        `Translate these ${missing.length} missing subtitle cues into natural, integral ${this.config.targetLang}:\n\n${this.encodeCues(missing)}`,
+        `sub:${opts.videoId}:retry`
+      );
+      const parsed = this.parsePipeResponse(raw);
+      for (const [id, text] of parsed.map) {
+        allTranslations.set(id, text);
+      }
+    }
+
+    const stillMissing = opts.cues.filter((c) => !allTranslations.has(c.id));
+    if (stillMissing.length > Math.max(5, Math.floor(opts.cues.length * 0.05))) {
+      throw new Error(
+        `Translation incomplete for ${opts.videoId}: missing ${stillMissing.length}/${opts.cues.length} cues.`
+      );
+    }
+
+    return { translations: allTranslations, glossary: extractedGlossary };
+  }
+}
