@@ -71,7 +71,7 @@ export function loadConfig(): AppConfig {
     opencodePort: Number(process.env.OPENCODE_PORT || "4097"),
     stremioServerUrl: (process.env.STREMIO_SERVER_URL || "http://127.0.0.1:11470").replace(/\/+$/, ""),
     dbPath: process.env.DB_PATH || "./data/subtitles.db",
-    maxCuesPerCall: Number(process.env.MAX_CUES_PER_CALL || "500"),
+    maxCuesPerCall: Number(process.env.MAX_CUES_PER_CALL || "160"),
     seasonConcurrency: Number(process.env.SEASON_CONCURRENCY || "4"),
     prefetchSeason: (process.env.PREFETCH_SEASON ?? "true").toLowerCase() !== "false",
     stripHonorifics: (process.env.STRIP_HONORIFICS ?? "true").toLowerCase() !== "false",

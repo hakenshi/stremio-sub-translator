@@ -322,7 +322,10 @@ export async function resolveBestSource(opts: {
     try {
       log(`Baixando legenda externa (${cand.lang}): ${cand.subtitleFileName || cand.id}`);
       const res = await fetch(cand.url, { signal: AbortSignal.timeout(15_000) });
-      if (!res.ok) continue;
+      if (!res.ok) {
+        log(`Falha ao baixar ${cand.id}: servidor retornou HTTP ${res.status} (arquivo indisponível/bloqueado)`);
+        continue;
+      }
       const raw = await res.text();
       const cues = parseSubtitleAuto(raw);
       if (cues.length < 15) {

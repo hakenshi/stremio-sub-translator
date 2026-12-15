@@ -232,7 +232,7 @@ CORE RULES:
     userText: string,
     title: string,
     signal?: AbortSignal
-  ): Promise<string> {
+  ): Promise<{ text: string; finish?: string }> {
     if (signal?.aborted) throw new Error("CANCELLED");
     const headers = authHeaders(srv.password);
     const noTimeoutFetch = (url: string, init: RequestInit) => {
@@ -302,6 +302,7 @@ CORE RULES:
       const msgJson = (await msgRes.json()) as {
         data?: Array<{
           type?: string;
+          finish?: string;
           content?: Array<{ type?: string; text?: string }>;
         }>;
       };
@@ -315,7 +316,7 @@ CORE RULES:
       if (!text) {
         throw new Error(`OpenCode v2 returned empty assistant text.`);
       }
-      return text;
+      return { text, finish: assistantMsg?.finish };
     } finally {
       signal?.removeEventListener("abort", onAbort);
       fetch(`${srv.url}/api/session/${sessionId}`, { method: "DELETE", headers }).catch(() => {});
@@ -369,13 +370,13 @@ CORE RULES:
     userText: string,
     title: string,
     signal?: AbortSignal
-  ): Promise<string> {
+  ): Promise<{ text: string; finish?: string }> {
     if (signal?.aborted) throw new Error("CANCELLED");
     const srv = await this.ensureServer();
     if (srv.apiMode === "v2") {
       return this.promptV2(srv, instructions, userText, title, signal);
     }
-    return this.promptV1(srv, instructions, userText, title);
+    return { text: await this.promptV1(srv, instructions, userText, title) };
   }
 
   private parsePipeResponse(raw: string): {
@@ -446,17 +447,20 @@ CORE RULES:
           (batches.length > 1 ? ` (lote ${bi + 1}/${batches.length})` : "") +
           "..."
       );
-      const raw = await this.promptOnce(
+      const resp = await this.promptOnce(
         instructions,
         userPrompt,
         `sub:${opts.videoId}:b${bi + 1}`,
         opts.signal
       );
-      const parsed = this.parsePipeResponse(raw);
+      const parsed = this.parsePipeResponse(resp.text);
       for (const [id, text] of parsed.map) {
         allTranslations.set(id, text);
       }
-      log(`Resposta recebida: ${parsed.map.size}/${batch.length} falas parseadas`);
+      log(
+        `Lote ${bi + 1}/${batches.length}: ${parsed.map.size}/${batch.length} falas traduzidas` +
+          (resp.finish && resp.finish !== "stop" ? ` (finish=${resp.finish})` : "")
+      );
       if (parsed.glossary) {
         extractedGlossary = parsed.glossary;
         activeGlossary = parsed.glossary;
@@ -464,30 +468,34 @@ CORE RULES:
       }
     }
 
-    // Targeted recovery pass if any cues were skipped
-    const missing = opts.cues.filter((c) => !allTranslations.has(c.id));
-    if (missing.length > 0 && missing.length <= 80 && !opts.signal?.aborted) {
-      log(`Recuperando ${missing.length} falas faltantes...`);
-      console.log(
-        `[translator] Recovering ${missing.length} missing cues for ${opts.videoId}...`
-      );
-      const instructions = this.buildInstructions(
-        opts.showTitle,
-        opts.sourceLang,
-        activeGlossary,
-        false
-      );
-      const raw = await this.promptOnce(
-        instructions,
-        `Translate these ${missing.length} missing subtitle cues into natural, integral ${this.config.targetLang}:\n\n${this.encodeCues(missing)}`,
-        `sub:${opts.videoId}:retry`,
-        opts.signal
-      );
-      const parsed = this.parsePipeResponse(raw);
-      for (const [id, text] of parsed.map) {
-        allTranslations.set(id, text);
+    // Automatic chunked recovery pass for ANY missing cues (up to 2 passes)
+    for (let pass = 1; pass <= 2; pass++) {
+      if (opts.signal?.aborted) break;
+      const missing = opts.cues.filter((c) => !allTranslations.has(c.id));
+      if (missing.length === 0) break;
+      log(`Recuperando ${missing.length} falas faltantes (tentativa ${pass})...`);
+      const retryBatchSize = 100;
+      for (let i = 0; i < missing.length; i += retryBatchSize) {
+        if (opts.signal?.aborted) break;
+        const sub = missing.slice(i, i + retryBatchSize);
+        const instructions = this.buildInstructions(
+          opts.showTitle,
+          opts.sourceLang,
+          activeGlossary,
+          false
+        );
+        const resp = await this.promptOnce(
+          instructions,
+          `Translate these ${sub.length} missing subtitle cues into natural, integral ${this.config.targetLang}:\n\n${this.encodeCues(sub)}`,
+          `sub:${opts.videoId}:r${pass}_${i}`,
+          opts.signal
+        );
+        const parsed = this.parsePipeResponse(resp.text);
+        for (const [id, text] of parsed.map) {
+          allTranslations.set(id, text);
+        }
       }
-      log(`Recuperação concluída (${allTranslations.size}/${opts.cues.length} falas no total)`);
+      log(`Após recuperação ${pass}: ${allTranslations.size}/${opts.cues.length} falas traduzidas`);
     }
 
     const stillMissing = opts.cues.filter((c) => !allTranslations.has(c.id));
