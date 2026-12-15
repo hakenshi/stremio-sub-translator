@@ -37,6 +37,7 @@ export interface RequestMetric {
   cacheRead: number;
   output: number;
   reasoning: number;
+  reasoningText?: string;
   durationMs: number;
   finish: string;
   at: number;

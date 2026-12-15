@@ -674,6 +674,35 @@ export function renderDashboard(config: AppConfig): string {
     .req-table td.gold { color: var(--gold); font-weight: 600; }
     .req-table td.warn { color: var(--err); font-weight: 600; }
 
+    .reason-btn {
+      background: transparent;
+      border: 1px solid var(--line-strong);
+      border-radius: 5px;
+      padding: 2px 7px;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+    .reason-btn:hover, .reason-btn.open { color: var(--gold); border-color: var(--gold); }
+
+    .reason-box {
+      margin: 6px 0 8px;
+      padding: 9px 11px;
+      background: #0a0d12;
+      border-left: 2px solid var(--gold);
+      border-radius: 6px;
+      color: #c5ccd9;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 220px;
+      overflow-y: auto;
+      text-align: left;
+    }
+
     .log-line { display: flex; gap: 10px; }
     .log-ts { color: var(--subtle); flex-shrink: 0; }
     .log-msg { color: var(--ink); word-break: break-word; }
@@ -1073,6 +1102,8 @@ export function renderDashboard(config: AppConfig): string {
     let activeTab = 'queue';
     let queueFilter = 'active';
     let openLogIds = new Set();
+    let openReasonKeys = new Set();
+    let lastQueueRenderSig = '';
 
     // Quick-add state
     let resolvedMeta = null;
@@ -1172,8 +1203,9 @@ export function renderDashboard(config: AppConfig): string {
 
     function setQueueFilter(f) {
       queueFilter = f;
+      lastQueueRenderSig = '';
       document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
-      renderQueue();
+      renderQueue(true);
     }
 
     /* -------- ZERO-FRICTION QUICK ADD (GLOBAL PASTE & SHORTCUTS) -------- */
@@ -1408,7 +1440,13 @@ export function renderDashboard(config: AppConfig): string {
     function toggleLog(videoId) {
       if (openLogIds.has(videoId)) openLogIds.delete(videoId);
       else openLogIds.add(videoId);
-      renderQueue();
+      renderQueue(true);
+    }
+
+    function toggleReason(key) {
+      if (openReasonKeys.has(key)) openReasonKeys.delete(key);
+      else openReasonKeys.add(key);
+      renderQueue(true);
     }
 
     async function cancelJob(videoId) {
@@ -1504,10 +1542,42 @@ export function renderDashboard(config: AppConfig): string {
       }
     }
 
-    function renderQueue() {
+    function updateLiveTimersOnly() {
+      const now = Date.now() + clockOffsetMs;
+      document.querySelectorAll('[data-live-start]').forEach(el => {
+        const start = Number(el.dataset.liveStart);
+        if (start > 0) el.textContent = fmtClock(Math.max(0, now - start));
+      });
+    }
+
+    function renderQueue(force = false) {
       if (!latestState) return;
       const now = Date.now() + clockOffsetMs;
       const jobs = latestState.jobs || [];
+
+      const sig = JSON.stringify({
+        f: queueFilter,
+        conc: latestState.config?.seasonConcurrency,
+        open: Array.from(openLogIds),
+        reasons: Array.from(openReasonKeys),
+        jobs: jobs.map(j => [j.video_id, j.status, j.updated_at, j.duration_ms, j.input_tokens, j.output_tokens, j.reasoning_tokens, (j.logs || '').length, (j.requests || '').length, j.error]),
+      });
+      if (!force && sig === lastQueueRenderSig) {
+        updateLiveTimersOnly();
+        return;
+      }
+      lastQueueRenderSig = sig;
+
+      // Preserve scroll positions of open log & reasoning boxes before DOM update
+      const savedLogScrolls = new Map();
+      document.querySelectorAll('.log-box[data-log-vid]').forEach(el => {
+        savedLogScrolls.set(el.dataset.logVid, el.scrollTop);
+      });
+      const savedReasonScrolls = new Map();
+      document.querySelectorAll('.reason-box[data-reason-key]').forEach(el => {
+        savedReasonScrolls.set(el.dataset.reasonKey, el.scrollTop);
+      });
+
       const running = jobs.filter(j => j.status === 'running');
       const queued = jobs.filter(j => j.status === 'queued');
       const errored = jobs.filter(j => j.status === 'error');
@@ -1536,7 +1606,7 @@ export function renderDashboard(config: AppConfig): string {
           return '<div class="active-card">' +
             '<div class="ac-top">' +
               '<span class="ac-ep">' + esc(parseEpCode(j.video_id)) + '</span>' +
-              '<span class="ac-timer">' + fmtClock(elapsed) + '</span>' +
+              '<span class="ac-timer" data-live-start="' + (j.started_at || 0) + '">' + fmtClock(elapsed) + '</span>' +
             '</div>' +
             '<div class="ac-title">' + esc(j.show_title || j.video_id) + '</div>' +
             '<div class="ac-log" title="' + esc(lastLog) + '">' + esc(lastLog) + '</div>' +
@@ -1579,12 +1649,15 @@ export function renderDashboard(config: AppConfig): string {
         const isOpen = openLogIds.has(j.video_id);
         const pillText = isRunning ? 'Traduzindo' : isQueued ? 'Na fila' : j.status === 'done' ? 'Pronto' : isCancelled ? 'Cancelado' : 'Erro';
 
-        const reqs = parseLogs(j.requests);
+        const reqs = parseLogs(j.requests).slice().reverse();
         const reqTableHtml = reqs.length
-          ? '<table class="req-table"><thead><tr><th>Request</th><th>Falas</th><th>Input</th><th>Cache</th><th>Output</th><th>Think</th><th>Saída total</th><th>Tempo</th><th>Finish</th></tr></thead><tbody>' +
-              reqs.map(r => {
+          ? '<table class="req-table"><thead><tr><th>Request</th><th>Falas</th><th>Input</th><th>Cache</th><th>Output</th><th>Think</th><th>Saída total</th><th>Tempo</th><th>Finish</th><th>Reasoning</th></tr></thead><tbody>' +
+              reqs.map((r, rIdx) => {
                 const totalOut = Number(r.output || 0) + Number(r.reasoning || 0);
                 const badFinish = r.finish && r.finish !== 'stop';
+                const rKey = j.video_id + '|' + r.label + '|' + rIdx;
+                const rOpen = openReasonKeys.has(rKey);
+                const hasReason = Boolean(r.reasoningText);
                 return '<tr>' +
                   '<td>' + esc(r.label) + '</td>' +
                   '<td class="' + (r.cuesGot < r.cuesSent ? 'warn' : 'dim') + '">' + r.cuesGot + '/' + r.cuesSent + '</td>' +
@@ -1595,16 +1668,24 @@ export function renderDashboard(config: AppConfig): string {
                   '<td class="gold">' + fmtTok(totalOut) + '</td>' +
                   '<td class="dim">' + fmtHuman(r.durationMs) + '</td>' +
                   '<td class="' + (badFinish ? 'warn' : 'dim') + '">' + esc(r.finish || 'stop') + '</td>' +
-                '</tr>';
+                  '<td>' + (hasReason
+                    ? '<button class="reason-btn' + (rOpen ? ' open' : '') + '" onclick="toggleReason(\\'' + esc(rKey) + '\\')">' + (rOpen ? 'Ocultar' : 'Ver') + '</button>'
+                    : '<span class="dim">—</span>') + '</td>' +
+                '</tr>' +
+                (hasReason && rOpen
+                  ? '<tr><td colspan="10" style="padding:0 4px 6px;"><div class="reason-box" data-reason-key="' + esc(rKey) + '">' + esc(r.reasoningText) + '</div></td></tr>'
+                  : '');
               }).join('') +
             '</tbody></table>'
           : '';
 
+        // Reverse logs so newest events appear at the top!
+        const logsNewestFirst = logs.slice().reverse();
         const logHtml = isOpen
-          ? '<div class="log-box">' +
+          ? '<div class="log-box" data-log-vid="' + esc(j.video_id) + '">' +
               reqTableHtml +
-              (logs.length
-                ? logs.map(l => '<div class="log-line"><span class="log-ts">' + esc(fmtTs(l.at)) + '</span><span class="log-msg' + (l.msg.startsWith('Erro:') ? ' is-err' : '') + '">' + esc(l.msg) + '</span></div>').join('')
+              (logsNewestFirst.length
+                ? logsNewestFirst.map(l => '<div class="log-line"><span class="log-ts">' + esc(fmtTs(l.at)) + '</span><span class="log-msg' + (l.msg.startsWith('Erro:') ? ' is-err' : '') + '">' + esc(l.msg) + '</span></div>').join('')
                 : '<div class="log-line"><span class="log-ts">--:--:--</span><span class="log-msg">Aguardando início da tradução...</span></div>') +
             '</div>'
           : '';
@@ -1620,7 +1701,7 @@ export function renderDashboard(config: AppConfig): string {
                 : (lastLog ? '<div class="job-lastlog">' + esc(lastLog) + '</div>' : '')) +
             '</div>' +
             '<span class="pill pill-' + esc(j.status) + '">' + pillText + '</span>' +
-            '<span class="mono-time' + (isRunning ? ' live' : '') + '">' + (isRunning ? fmtClock(elapsed) : fmtHuman(elapsed)) + '</span>' +
+            '<span class="mono-time' + (isRunning ? ' live' : '') + '"' + (isRunning && j.started_at ? ' data-live-start="' + j.started_at + '"' : '') + '>' + (isRunning ? fmtClock(elapsed) : fmtHuman(elapsed)) + '</span>' +
             '<div class="row-actions">' +
               '<button class="btn btn-xs' + (isOpen ? ' open' : '') + '" onclick="toggleLog(\\'' + esc(j.video_id) + '\\')">Logs' + (logs.length ? ' (' + logs.length + ')' : '') + '</button>' +
               ((isRunning || isQueued)
@@ -1633,6 +1714,16 @@ export function renderDashboard(config: AppConfig): string {
           logHtml +
         '</div>';
       }).join('') + '</div>';
+
+      // Restore scroll positions smoothly after DOM update
+      document.querySelectorAll('.log-box[data-log-vid]').forEach(el => {
+        const pos = savedLogScrolls.get(el.dataset.logVid);
+        if (pos !== undefined) el.scrollTop = pos;
+      });
+      document.querySelectorAll('.reason-box[data-reason-key]').forEach(el => {
+        const pos = savedReasonScrolls.get(el.dataset.reasonKey);
+        if (pos !== undefined) el.scrollTop = pos;
+      });
     }
 
     function renderLibrary() {
@@ -1793,7 +1884,7 @@ export function renderDashboard(config: AppConfig): string {
     function tick() {
       if (!latestState) return;
       renderSidebar();
-      if (activeTab === 'queue') renderQueue();
+      if (activeTab === 'queue') updateLiveTimersOnly();
     }
 
     async function refresh() {

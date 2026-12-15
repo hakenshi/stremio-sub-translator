@@ -18,6 +18,7 @@ export interface TranslationOutput {
 
 interface PromptResult {
   text: string;
+  reasoningText?: string;
   finish?: string;
   tokens: TokenUsage;
 }
@@ -338,6 +339,12 @@ CORE RULES:
         .map((p) => p.text!)
         .join("\n")
         .trim();
+      const reasoningRaw = (assistantMsg?.content ?? [])
+        .filter((p) => p.type === "reasoning" && typeof p.text === "string")
+        .map((p) => p.text!)
+        .join("\n")
+        .trim();
+      const reasoningText = reasoningRaw ? reasoningRaw.slice(0, 12_000) : undefined;
 
       if (!text) {
         throw new Error(`OpenCode v2 returned empty assistant text.`);
@@ -349,7 +356,7 @@ CORE RULES:
         output: Number(rawTok.output ?? 0),
         reasoning: Number(rawTok.reasoning ?? 0),
       };
-      return { text, finish: assistantMsg?.finish, tokens };
+      return { text, reasoningText, finish: assistantMsg?.finish, tokens };
     } finally {
       signal?.removeEventListener("abort", onAbort);
       fetch(`${srv.url}/api/session/${sessionId}`, { method: "DELETE", headers }).catch(() => {});
@@ -531,6 +538,7 @@ CORE RULES:
         cacheRead: resp.tokens.cacheRead,
         output: resp.tokens.output,
         reasoning: resp.tokens.reasoning,
+        reasoningText: resp.reasoningText,
         durationMs: reqMs,
         finish: resp.finish ?? "stop",
         at: Date.now(),
@@ -615,6 +623,7 @@ CORE RULES:
             cacheRead: resp.tokens.cacheRead,
             output: resp.tokens.output,
             reasoning: resp.tokens.reasoning,
+            reasoningText: resp.reasoningText,
             durationMs: reqMs,
             finish: resp.finish ?? "stop",
             at: Date.now(),
