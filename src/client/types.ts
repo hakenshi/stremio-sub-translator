@@ -1,5 +1,6 @@
-export type TabId = "queue" | "library" | "settings";
+export type TabId = "shows" | "queue" | "settings";
 export type QueueFilter = "active" | "error" | "done" | "all";
+export type DrawerTab = "console" | "metrics" | "episodes";
 
 export interface PublicConfig {
   targetLang: string;
@@ -89,4 +90,32 @@ export interface SearchMatch {
   type: string;
   name: string;
   year?: string;
+}
+
+export interface MergedEpisode {
+  videoId: string;
+  imdbId: string;
+  mediaType: "movie" | "series";
+  season: number | null;
+  episode: number | null;
+  status: "done" | "running" | "queued" | "error" | "cancelled";
+  job: JobRecord | null;
+  subtitle: SubtitleRecord | null;
+  inputTokens: number;
+  outputTokens: number;
+  reasoningTokens: number;
+  durationMs: number | null;
+}
+
+export interface ShowGroup {
+  imdbId: string;
+  title: string;
+  mediaType: "movie" | "series";
+  episodes: MergedEpisode[];
+  doneCount: number;
+  runningCount: number;
+  queuedCount: number;
+  errorCount: number;
+  totalTokens: number;
+  avgMs: number | null;
 }

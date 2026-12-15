@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FC } from "hono/jsx/dom";
-import { LibraryView } from "./components/LibraryView";
+import { useCallback, useEffect, useMemo, useRef, useState, type FC } from "hono/jsx/dom";
+import { ProjectsView } from "./components/ProjectsView";
 import { QueueView } from "./components/QueueView";
-import { QuickBar } from "./components/QuickBar";
 import { SettingsView } from "./components/SettingsView";
+import { ShowDrawer } from "./components/ShowDrawer";
 import { Sidebar } from "./components/Sidebar";
-import type { QueueFilter, StatusResponse, TabId } from "./types";
+import { buildShowGroups } from "./groupShows";
+import type { DrawerTab, QueueFilter, StatusResponse, TabId } from "./types";
 
 interface BootData {
   targetLang: string;
@@ -17,16 +18,19 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
   const [state, setState] = useState<StatusResponse | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [now, setNow] = useState(() => Date.now());
-  const [activeTab, setActiveTab] = useState<TabId>("queue");
+  const [activeTab, setActiveTab] = useState<TabId>("shows");
   const [queueFilter, setQueueFilter] = useState<QueueFilter>("active");
-  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+
+  const [drawerShowId, setDrawerShowId] = useState<string | null>(null);
+  const [drawerVideoId, setDrawerVideoId] = useState<string | null>(null);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>("episodes");
+
   const [toast, setToast] = useState<{ msg: string; visible: boolean }>({
     msg: "",
     visible: false,
   });
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const autoSelectedRef = useRef(false);
 
   const showToast = useCallback((msg: string) => {
     setToast({ msg, visible: true });
@@ -43,15 +47,6 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
       const data = (await res.json()) as StatusResponse;
       setState(data);
       if (data.serverNow) setClockOffsetMs(data.serverNow - Date.now());
-      setSelectedJobId((cur) => {
-        const jobs = data.jobs ?? [];
-        if (cur && jobs.some((j) => j.video_id === cur)) return cur;
-        if (!autoSelectedRef.current && jobs.length > 0 && window.innerWidth > 960) {
-          autoSelectedRef.current = true;
-          return (jobs.find((j) => j.status === "running") ?? jobs[0]).video_id;
-        }
-        return cur && !jobs.some((j) => j.video_id === cur) ? null : cur;
-      });
     } catch {
       // keep last known state on transient network glitch
     }
@@ -69,13 +64,27 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
 
   const jobs = state?.jobs ?? [];
   const subtitles = state?.subtitles ?? [];
+  const shows = useMemo(() => buildShowGroups(jobs, subtitles), [jobs, subtitles]);
+  const drawerShow = drawerShowId ? shows.find((s) => s.imdbId === drawerShowId) ?? null : null;
+
   const targetLang = state?.config?.targetLang || boot.targetLang;
   const concurrency = state?.config?.seasonConcurrency || boot.concurrency;
   const effectiveNow = now + clockOffsetMs;
 
+  const openDrawer = useCallback((imdbId: string, videoId?: string, tab: DrawerTab = "episodes") => {
+    setDrawerShowId(imdbId);
+    setDrawerVideoId(videoId ?? null);
+    setDrawerTab(tab);
+  }, []);
+
+  const closeDrawer = useCallback(() => {
+    setDrawerShowId(null);
+    setDrawerVideoId(null);
+  }, []);
+
   const copyManifest = () => {
     void navigator.clipboard?.writeText(boot.manifestUrl);
-    showToast("Link do addon copiado");
+    showToast("Link do manifest copiado");
   };
 
   const cancelJob = async (videoId: string) => {
@@ -109,7 +118,6 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
 
   const clearInactive = async () => {
     await fetch("/api/jobs", { method: "DELETE" });
-    setSelectedJobId(null);
     await refresh();
   };
 
@@ -121,67 +129,79 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
 
   return (
     <>
-      <div class="shell">
+      <div class="grid grid-cols-1 md:grid-cols-[224px_minmax(0,1fr)] min-h-screen md:h-screen md:overflow-hidden bg-[#0F0E15]">
         <Sidebar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           targetLang={targetLang}
           manifestUrl={boot.manifestUrl}
+          showCount={shows.length}
           jobs={jobs}
-          subtitles={subtitles}
           now={effectiveNow}
           onCopyManifest={copyManifest}
         />
 
-        <div class="workspace">
-          <QuickBar
-            onToast={showToast}
-            onEnqueued={(msg) => {
-              showToast(msg);
-              setActiveTab("queue");
-              setQueueFilter("active");
-              void refresh();
-            }}
-          />
+        <div class="md:p-2.5 md:pl-0 md:h-screen md:overflow-hidden flex">
+          <main class="flex-1 min-w-0 bg-[#14121D] md:border md:border-[#262335] md:rounded-xl flex flex-col overflow-hidden relative">
+            {activeTab === "shows" && (
+              <ProjectsView
+                shows={shows}
+                onOpenDrawer={openDrawer}
+                onEnqueued={(msg) => {
+                  showToast(msg);
+                  void refresh();
+                }}
+                onToast={showToast}
+              />
+            )}
 
-          <div class="views-area">
-            <QueueView
-              active={activeTab === "queue"}
-              jobs={jobs}
-              concurrency={concurrency}
-              now={effectiveNow}
-              filter={queueFilter}
-              selectedJobId={selectedJobId}
-              onChangeFilter={setQueueFilter}
-              onSelectJob={(id) => {
-                autoSelectedRef.current = true;
-                setSelectedJobId(id);
-              }}
-              onCancelJob={(id) => void cancelJob(id)}
-              onRetryJob={(id) => void retryJob(id)}
-              onRetryAllErrors={() => void retryAllErrors()}
-              onCancelAll={() => void cancelAll()}
-              onClearInactive={() => void clearInactive()}
-            />
+            {activeTab === "queue" && (
+              <QueueView
+                jobs={jobs}
+                concurrency={concurrency}
+                now={effectiveNow}
+                filter={queueFilter}
+                onChangeFilter={setQueueFilter}
+                onInspectJob={openDrawer}
+                onCancelJob={(id) => void cancelJob(id)}
+                onRetryJob={(id) => void retryJob(id)}
+                onRetryAllErrors={() => void retryAllErrors()}
+                onCancelAll={() => void cancelAll()}
+                onClearInactive={() => void clearInactive()}
+              />
+            )}
 
-            <LibraryView
-              active={activeTab === "library"}
-              subtitles={subtitles}
-              onDeleteSubtitle={(id) => void deleteSubtitle(id)}
-            />
-
-            <SettingsView
-              active={activeTab === "settings"}
-              initialConcurrency={boot.concurrency}
-              initialBatchSize={boot.batchSize}
-              onSaved={() => void refresh()}
-              onToast={showToast}
-            />
-          </div>
+            {activeTab === "settings" && (
+              <SettingsView
+                initialConcurrency={boot.concurrency}
+                initialBatchSize={boot.batchSize}
+                onSaved={() => void refresh()}
+                onToast={showToast}
+              />
+            )}
+          </main>
         </div>
       </div>
 
-      <div class={`toast${toast.visible ? " show" : ""}`} role="status">
+      <ShowDrawer
+        show={drawerShow}
+        selectedVideoId={drawerVideoId}
+        activeTab={drawerTab}
+        now={effectiveNow}
+        onChangeTab={setDrawerTab}
+        onSelectEpisode={setDrawerVideoId}
+        onClose={closeDrawer}
+        onCancelJob={(id) => void cancelJob(id)}
+        onRetryJob={(id) => void retryJob(id)}
+        onDeleteSubtitle={(id) => void deleteSubtitle(id)}
+      />
+
+      <div
+        class={`fixed right-5 bottom-5 z-[70] bg-[#1F1C2C] border border-[#38334D] text-[#F2F1F7] px-4 py-2.5 rounded-lg text-[13px] font-medium shadow-2xl shadow-black/50 transition-all duration-150 pointer-events-none ${
+          toast.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-1.5"
+        }`}
+        role="status"
+      >
         {toast.msg}
       </div>
     </>

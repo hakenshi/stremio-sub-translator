@@ -12,7 +12,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [value, setValue] = useState("");
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [open, setOpen] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [resolved, setResolved] = useState<ResolvedShow | null>(null);
@@ -21,10 +21,10 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
   const [submitting, setSubmitting] = useState(false);
 
   const resolveLink = async (text: string, hintType?: string): Promise<ResolvedShow | null> => {
-    setDrawerOpen(true);
+    setOpen(true);
     setErrorMsg(null);
     setMatches([]);
-    setStatusMsg("Identificando link do Stremio...");
+    setStatusMsg("Identificando link...");
     try {
       const qs = new URLSearchParams({ input: text });
       if (hintType) qs.set("type", hintType);
@@ -38,7 +38,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
       }
       setResolved(null);
       setStatusMsg(null);
-      setErrorMsg("Não consegui identificar esse link. Copie o link da página da série no Stremio.");
+      setErrorMsg("Link não reconhecido. Copie o link da página da série no Stremio.");
       return null;
     } catch (err) {
       setStatusMsg(null);
@@ -48,7 +48,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
   };
 
   const searchName = async (query: string) => {
-    setDrawerOpen(true);
+    setOpen(true);
     setErrorMsg(null);
     setResolved(null);
     setStatusMsg("Buscando títulos...");
@@ -71,7 +71,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
     setScope("all");
     setStatusMsg(null);
     setErrorMsg(null);
-    setDrawerOpen(false);
+    setOpen(false);
   };
 
   const submitTranslate = async (overrideMeta?: ResolvedShow | null) => {
@@ -159,15 +159,8 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
         e.preventDefault();
         inputRef.current?.focus();
         inputRef.current?.select();
-      } else if (
-        e.key === "/" &&
-        document.activeElement?.tagName !== "INPUT" &&
-        document.activeElement?.tagName !== "SELECT"
-      ) {
-        e.preventDefault();
-        inputRef.current?.focus();
       } else if (e.key === "Escape") {
-        setDrawerOpen(false);
+        setOpen(false);
       }
     };
 
@@ -192,126 +185,144 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
   }, []);
 
   const buttonLabel = !resolved
-    ? "Traduzir tudo"
+    ? "+ Nova"
     : resolved.type === "movie"
       ? "Traduzir filme"
       : scope === "all"
-        ? `Traduzir tudo (${resolved.totalEpisodes} eps)`
+        ? `Traduzir (${resolved.totalEpisodes})`
         : `Traduzir T${scope}`;
 
   const countTxt = resolved
     ? resolved.type === "movie"
       ? "Filme"
-      : `${resolved.seasons.length} ${resolved.seasons.length === 1 ? "temporada" : "temporadas"}, ${resolved.totalEpisodes} episódios`
+      : `${resolved.seasons.length} ${resolved.seasons.length === 1 ? "temporada" : "temporadas"} · ${resolved.totalEpisodes} episódios`
     : "";
 
   return (
-    <div class="quickbar-wrap">
-      <div class="quickbar">
+    <div class="relative flex items-center justify-end gap-2.5 flex-1 max-w-[480px]">
+      <div class="flex items-center gap-2 flex-1 min-w-[200px] max-w-[340px] h-9 px-2.5 rounded-lg bg-[#0F0E15] border border-[#262335] focus-within:border-[#38334D] text-[#5E5A74] transition-colors">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
         <input
           ref={inputRef}
+          class="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#F2F1F7] placeholder:text-[#5E5A74] outline-none"
           value={value}
-          placeholder="Cole o link do Stremio (Ctrl+V em qualquer lugar) ou digite o nome..."
+          placeholder="Colar link do Stremio ou buscar..."
           onInput={(e) => handleInput((e.target as HTMLInputElement).value)}
           onKeyDown={handleKeyDown}
           autocomplete="off"
         />
-        <span class="kbd">Ctrl+V</span>
-        <button
-          type="button"
-          class="btn btn-primary"
-          disabled={submitting}
-          onClick={() => void submitTranslate()}
-        >
-          {buttonLabel}
-        </button>
+        <span class="hidden sm:inline-flex items-center gap-0.5 shrink-0">
+          <kbd class="font-mono text-[10.5px] text-[#928EA8] bg-[#1F1C2C] border border-[#262335] rounded px-1 py-0.5 leading-none">
+            Ctrl
+          </kbd>
+          <kbd class="font-mono text-[10.5px] text-[#928EA8] bg-[#1F1C2C] border border-[#262335] rounded px-1 py-0.5 leading-none">
+            K
+          </kbd>
+        </span>
       </div>
 
-      <div class={`preview-drawer${drawerOpen ? " open" : ""}`}>
-        {statusMsg && <div class="preview-meta">{statusMsg}</div>}
-        {errorMsg && <div class="q-step err">{errorMsg}</div>}
+      <button
+        type="button"
+        class="h-9 px-3.5 rounded-lg bg-violet-500 hover:bg-violet-400 disabled:opacity-50 text-white text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+        disabled={submitting}
+        onClick={() => void submitTranslate()}
+      >
+        {buttonLabel}
+      </button>
 
-        {resolved && (
-          <div class="preview-resolved">
-            <img
-              class="preview-poster"
-              src={posterUrl(resolved.id)}
-              alt=""
-              onError={(e: Event) => {
-                (e.currentTarget as HTMLImageElement).style.visibility = "hidden";
-              }}
-            />
-            <div class="preview-info">
-              <div class="preview-name">{resolved.name}</div>
-              <div class="preview-meta">
-                {countTxt} (idioma original: {resolved.originalLang})
-              </div>
-              {resolved.type !== "movie" && resolved.seasons.length > 0 && (
-                <div class="scope-chips">
-                  <button
-                    type="button"
-                    class={`scope-chip${scope === "all" ? " selected" : ""}`}
-                    onClick={() => setScope("all")}
-                  >
-                    Todas ({resolved.totalEpisodes} eps)
-                  </button>
-                  {resolved.seasons.map((s) => (
+      {open && (
+        <div class="absolute top-[calc(100%+8px)] right-0 w-[min(560px,calc(100vw-32px))] bg-[#181622] border border-[#38334D] rounded-xl p-3.5 z-40 shadow-2xl shadow-black/60">
+          {statusMsg && <div class="text-xs text-[#928EA8]">{statusMsg}</div>}
+          {errorMsg && <div class="text-xs text-red-300">{errorMsg}</div>}
+
+          {resolved && (
+            <div class="grid grid-cols-[44px_minmax(0,1fr)_auto] gap-3.5 items-start">
+              <img
+                class="w-11 h-16 rounded-md object-cover bg-[#0F0E15] border border-[#262335]"
+                src={posterUrl(resolved.id)}
+                alt=""
+                onError={(e: Event) => {
+                  (e.currentTarget as HTMLImageElement).style.visibility = "hidden";
+                }}
+              />
+              <div class="min-w-0">
+                <div class="text-[15px] font-semibold text-[#F2F1F7] truncate">{resolved.name}</div>
+                <div class="text-xs text-[#928EA8] mt-0.5">
+                  {countTxt} · original: {resolved.originalLang}
+                </div>
+                {resolved.type !== "movie" && resolved.seasons.length > 0 && (
+                  <div class="flex flex-wrap gap-1.5 mt-2.5">
                     <button
-                      key={s.season}
                       type="button"
-                      class={`scope-chip${scope === s.season ? " selected" : ""}`}
-                      onClick={() => setScope(s.season)}
+                      class={`h-6.5 px-2.5 rounded-md border text-xs cursor-pointer transition-colors ${
+                        scope === "all"
+                          ? "bg-violet-500/20 border-violet-500 text-white font-medium"
+                          : "bg-[#0F0E15] border-[#262335] text-[#928EA8] hover:text-white"
+                      }`}
+                      onClick={() => setScope("all")}
                     >
-                      T{s.season} ({s.episodeCount})
+                      Todas ({resolved.totalEpisodes})
                     </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <button type="button" class="btn btn-ghost" onClick={clear}>
-              Limpar
-            </button>
-          </div>
-        )}
-
-        {!resolved && matches.length > 0 && (
-          <div class="search-picks">
-            {matches.slice(0, 6).map((m) => (
+                    {resolved.seasons.map((s) => (
+                      <button
+                        key={s.season}
+                        type="button"
+                        class={`h-6.5 px-2.5 rounded-md border text-xs cursor-pointer transition-colors ${
+                          scope === s.season
+                            ? "bg-violet-500/20 border-violet-500 text-white font-medium"
+                            : "bg-[#0F0E15] border-[#262335] text-[#928EA8] hover:text-white"
+                        }`}
+                        onClick={() => setScope(s.season)}
+                      >
+                        T{s.season} ({s.episodeCount})
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
               <button
-                key={`${m.type}:${m.id}`}
                 type="button"
-                class="pick-btn"
-                onClick={() => void resolveLink(m.id, m.type)}
+                class="h-7 px-2.5 rounded-md text-xs text-[#928EA8] hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                onClick={clear}
               >
-                <img
-                  class="pick-thumb"
-                  src={posterUrl(m.id)}
-                  alt=""
-                  onError={(e: Event) => {
-                    (e.currentTarget as HTMLImageElement).style.visibility = "hidden";
-                  }}
-                />
-                <div style={{ minWidth: "0" }}>
-                  <div
-                    style={{
-                      fontWeight: 600,
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    {m.name}
-                  </div>
-                  <div class="pick-sub">
-                    {m.type === "movie" ? "Filme" : "Série"}
-                    {m.year ? ` (${m.year})` : ""}
-                  </div>
-                </div>
+                Limpar
               </button>
-            ))}
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+
+          {!resolved && matches.length > 0 && (
+            <div class="flex flex-col gap-1">
+              {matches.slice(0, 6).map((m) => (
+                <button
+                  key={`${m.type}:${m.id}`}
+                  type="button"
+                  class="flex items-center gap-2.5 w-full px-2 py-1.5 rounded-lg hover:bg-[#1F1C2C] text-left cursor-pointer transition-colors"
+                  onClick={() => void resolveLink(m.id, m.type)}
+                >
+                  <img
+                    class="w-7 h-10 rounded object-cover bg-[#0F0E15] shrink-0"
+                    src={posterUrl(m.id)}
+                    alt=""
+                    onError={(e: Event) => {
+                      (e.currentTarget as HTMLImageElement).style.visibility = "hidden";
+                    }}
+                  />
+                  <div class="min-w-0">
+                    <div class="text-[13.5px] font-medium text-[#F2F1F7] truncate">{m.name}</div>
+                    <div class="text-xs text-[#928EA8]">
+                      {m.type === "movie" ? "Filme" : "Série"}
+                      {m.year ? ` (${m.year})` : ""}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

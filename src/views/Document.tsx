@@ -6,7 +6,7 @@ export function renderDocument(config: AppConfig) {
   const manifestUrl = `${config.publicBaseUrl}/manifest.json`;
 
   const doc = (
-    <html lang="pt-BR">
+    <html lang="pt-BR" class="dark">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -17,9 +17,11 @@ export function renderDocument(config: AppConfig) {
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
           rel="stylesheet"
         />
+        <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4" />
         <link rel="stylesheet" href="/public/styles.css" />
       </head>
       <body
+        class="bg-[#0F0E15] text-[#F2F1F7] antialiased selection:bg-violet-500/30 selection:text-white"
         data-target-lang={config.targetLang}
         data-manifest-url={manifestUrl}
         data-concurrency={String(config.seasonConcurrency)}

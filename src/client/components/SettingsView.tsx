@@ -3,7 +3,6 @@ import { fmtTs } from "../format";
 import type { PublicConfig } from "../types";
 
 interface SettingsViewProps {
-  active: boolean;
   initialConcurrency: number;
   initialBatchSize: number;
   onSaved: () => void;
@@ -14,13 +13,11 @@ const CONCURRENCY_OPTIONS = [1, 2, 4, 6, 8, 12, 16, 24];
 const BATCH_OPTIONS = [80, 120, 160, 200, 250, 300, 400];
 
 export const SettingsView: FC<SettingsViewProps> = ({
-  active,
   initialConcurrency,
   initialBatchSize,
   onSaved,
   onToast,
 }) => {
-  const [loaded, setLoaded] = useState(false);
   const [models, setModels] = useState<string[]>([]);
   const [concurrency, setConcurrency] = useState(initialConcurrency);
   const [batchSize, setBatchSize] = useState(initialBatchSize);
@@ -33,9 +30,7 @@ export const SettingsView: FC<SettingsViewProps> = ({
   const [savedHint, setSavedHint] = useState("");
 
   useEffect(() => {
-    if (!active || loaded) return;
     let cancelled = false;
-
     void (async () => {
       try {
         const [cfgRes, modRes] = await Promise.all([fetch("/api/settings"), fetch("/api/models")]);
@@ -54,16 +49,14 @@ export const SettingsView: FC<SettingsViewProps> = ({
         setAutoOnPlay(Boolean(cfg.autoTranslateOnPlay));
         setPrefetchSeason(Boolean(cfg.prefetchSeason));
         setStremioUrl(cfg.stremioServerUrl || "http://127.0.0.1:11470");
-        setLoaded(true);
       } catch {
         onToast("Erro ao carregar configurações");
       }
     })();
-
     return () => {
       cancelled = true;
     };
-  }, [active, loaded]);
+  }, []);
 
   const handleSave = async () => {
     try {
@@ -93,65 +86,31 @@ export const SettingsView: FC<SettingsViewProps> = ({
     }
   };
 
+  const fieldCls =
+    "w-full h-9 px-3 rounded-lg border border-[#262335] focus:border-violet-500 bg-[#0F0E15] text-[13.5px] text-[#F2F1F7] outline-none";
+
   return (
-    <section class={`view${active ? " active" : ""}`}>
-      <div class="scroll-pane">
-        <div class="lib-head">
-          <div>
-            <h2 class="page-title">Configurações</h2>
-            <div class="page-sub">Salvas no SQLite e aplicadas na hora sem reiniciar.</div>
-          </div>
+    <div class="flex-1 overflow-y-auto px-5 py-7 md:px-12 md:py-10">
+      <div class="max-w-[1120px] mx-auto w-full">
+        <div class="mb-6">
+          <h2 class="text-[26px] font-semibold tracking-tight text-[#F2F1F7]">Configurações</h2>
+          <p class="text-[13.5px] text-[#928EA8] mt-1">
+            Salvas no SQLite e aplicadas na hora sem reiniciar.
+          </p>
         </div>
 
-        <div class="settings-grid">
-          <div class="setting-row">
+        <div class="max-w-[740px] border border-[#262335] rounded-xl bg-[#181622] divide-y divide-[#262335] overflow-hidden">
+          <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="setting-label">Traduções simultâneas</div>
-              <div class="setting-help">Quantos episódios traduzir em paralelo na fila.</div>
-            </div>
-            <div class="chip-group">
-              {CONCURRENCY_OPTIONS.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  class={`num-chip${concurrency === n ? " active" : ""}`}
-                  onClick={() => setConcurrency(n)}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div class="setting-row">
-            <div>
-              <div class="setting-label">Falas por lote (request)</div>
-              <div class="setting-help">
-                Quantas falas enviar por chamada ao modelo (160 evita estourar o limite de saída).
+              <div class="text-sm font-medium text-[#F2F1F7]">Modelo do OpenCode</div>
+              <div class="text-xs text-[#928EA8] mt-1">
+                Modelos sem thinking (ex: gpt-6-luna-fast ou gemini-2.5-flash) gastam menos tokens e
+                são mais rápidos.
               </div>
             </div>
-            <div class="chip-group">
-              {BATCH_OPTIONS.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  class={`num-chip${batchSize === n ? " active" : ""}`}
-                  onClick={() => setBatchSize(n)}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div class="setting-row">
-            <div>
-              <div class="setting-label">Modelo do OpenCode</div>
-              <div class="setting-help">Modelo usado nas traduções em texto integral.</div>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            <div class="flex flex-col gap-2">
               <select
-                class="field"
+                class={fieldCls}
                 value={model}
                 onChange={(e) => setModel((e.target as HTMLSelectElement).value)}
               >
@@ -163,7 +122,7 @@ export const SettingsView: FC<SettingsViewProps> = ({
                 ))}
               </select>
               <input
-                class="field"
+                class={fieldCls}
                 value={model}
                 placeholder="provider/model"
                 onInput={(e) => setModel((e.target as HTMLInputElement).value)}
@@ -171,13 +130,63 @@ export const SettingsView: FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div class="setting-row">
+          <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="setting-label">Idioma das legendas</div>
-              <div class="setting-help">Idioma final gerado para o Stremio.</div>
+              <div class="text-sm font-medium text-[#F2F1F7]">Traduções simultâneas</div>
+              <div class="text-xs text-[#928EA8] mt-1">
+                Quantos episódios traduzir em paralelo na fila.
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              {CONCURRENCY_OPTIONS.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  class={`min-w-10 h-8.5 px-2.5 rounded-lg border font-mono text-[13px] font-medium cursor-pointer transition-colors ${
+                    concurrency === n
+                      ? "bg-violet-500/20 border-violet-500 text-white"
+                      : "bg-[#0F0E15] border-[#262335] text-[#928EA8] hover:text-white hover:border-[#38334D]"
+                  }`}
+                  onClick={() => setConcurrency(n)}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
+            <div>
+              <div class="text-sm font-medium text-[#F2F1F7]">Falas por lote</div>
+              <div class="text-xs text-[#928EA8] mt-1">
+                Quantas falas enviar por request ao modelo (160–250 funciona bem).
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              {BATCH_OPTIONS.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  class={`min-w-10 h-8.5 px-2.5 rounded-lg border font-mono text-[13px] font-medium cursor-pointer transition-colors ${
+                    batchSize === n
+                      ? "bg-violet-500/20 border-violet-500 text-white"
+                      : "bg-[#0F0E15] border-[#262335] text-[#928EA8] hover:text-white hover:border-[#38334D]"
+                  }`}
+                  onClick={() => setBatchSize(n)}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
+            <div>
+              <div class="text-sm font-medium text-[#F2F1F7]">Idioma das legendas</div>
+              <div class="text-xs text-[#928EA8] mt-1">Idioma final gerado para o Stremio.</div>
             </div>
             <select
-              class="field"
+              class={fieldCls}
               value={targetLang}
               onChange={(e) => setTargetLang((e.target as HTMLSelectElement).value)}
             >
@@ -189,32 +198,34 @@ export const SettingsView: FC<SettingsViewProps> = ({
             </select>
           </div>
 
-          <div class="setting-row">
+          <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="setting-label">Comportamento</div>
-              <div class="setting-help">Regras de adaptação e disparo.</div>
+              <div class="text-sm font-medium text-[#F2F1F7]">Comportamento</div>
+              <div class="text-xs text-[#928EA8] mt-1">Regras de adaptação e disparo automático.</div>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              <label class="toggle-row">
+            <div class="flex flex-col gap-2.5">
+              <label class="flex items-center gap-2.5 text-[13.5px] text-[#F2F1F7] cursor-pointer">
                 <input
                   type="checkbox"
+                  class="w-4 h-4 accent-violet-500 cursor-pointer"
                   checked={stripHonorifics}
                   onChange={(e) => setStripHonorifics((e.target as HTMLInputElement).checked)}
                 />
                 Remover honoríficos japoneses (-san, -chan, -kun, -senpai)
               </label>
-              <label class="toggle-row">
+              <label class="flex items-center gap-2.5 text-[13.5px] text-[#F2F1F7] cursor-pointer">
                 <input
                   type="checkbox"
+                  class="w-4 h-4 accent-violet-500 cursor-pointer"
                   checked={autoOnPlay}
                   onChange={(e) => setAutoOnPlay((e.target as HTMLInputElement).checked)}
                 />
-                Traduzir automaticamente ao dar play no Stremio (desligado = só o que você colar
-                aqui)
+                Traduzir automaticamente ao dar play no Stremio
               </label>
-              <label class="toggle-row">
+              <label class="flex items-center gap-2.5 text-[13.5px] text-[#F2F1F7] cursor-pointer">
                 <input
                   type="checkbox"
+                  class="w-4 h-4 accent-violet-500 cursor-pointer"
                   checked={prefetchSeason}
                   onChange={(e) => setPrefetchSeason((e.target as HTMLInputElement).checked)}
                 />
@@ -223,29 +234,36 @@ export const SettingsView: FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div class="setting-row">
+          <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="setting-label">Servidor local do Stremio</div>
-              <div class="setting-help">
-                Usado para extrair legendas embutidas via Torrentio quando o OpenSubtitles falha.
+              <div class="text-sm font-medium text-[#F2F1F7]">Servidor local do Stremio</div>
+              <div class="text-xs text-[#928EA8] mt-1">
+                Fallback via Torrentio quando o OpenSubtitles não tem a legenda.
               </div>
             </div>
             <input
-              class="field"
+              class={fieldCls}
               value={stremioUrl}
               placeholder="http://127.0.0.1:11470"
               onInput={(e) => setStremioUrl((e.target as HTMLInputElement).value)}
             />
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <button type="button" class="btn btn-primary" onClick={() => void handleSave()}>
-              Salvar configurações
-            </button>
-            <span class="page-sub">{savedHint}</span>
+          <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-center">
+            <div />
+            <div class="flex items-center gap-3">
+              <button
+                type="button"
+                class="h-9 px-4 rounded-lg bg-violet-500 hover:bg-violet-400 text-white text-[13px] font-semibold cursor-pointer transition-colors"
+                onClick={() => void handleSave()}
+              >
+                Salvar alterações
+              </button>
+              {savedHint && <span class="text-xs text-[#928EA8]">{savedHint}</span>}
+            </div>
           </div>
         </div>
       </div>
-    </section>
+    </div>
   );
 };
