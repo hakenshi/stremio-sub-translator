@@ -172,6 +172,111 @@ async function searchCinemeta(query: string) {
   return matches;
 }
 
+async function resolveInputToShow(rawInput: string): Promise<{
+  imdbId: string;
+  mediaType: "series" | "movie";
+  detectedSeason?: number;
+} | null> {
+  const input = decodeURIComponent(rawInput.trim());
+  if (!input) return null;
+
+  // 1. Kitsu ID (e.g. stremio:///detail/anime/kitsu:7160 or kitsu:7160)
+  const kitsuMatch = input.match(/kitsu:(\d+)/i);
+  if (kitsuMatch) {
+    try {
+      const res = await fetch(
+        `https://anime-kitsu.strem.fun/meta/anime/kitsu:${kitsuMatch[1]}.json`,
+        { signal: AbortSignal.timeout(8_000) }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { meta?: { imdb_id?: string; type?: string } };
+        if (data.meta?.imdb_id) {
+          return {
+            imdbId: data.meta.imdb_id,
+            mediaType: data.meta.type === "movie" ? "movie" : "series",
+          };
+        }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // 2. Direct IMDb ID anywhere in link/text (web.stremio.com, stremio:///, imdb.com, or raw tt...)
+  const ttMatch = input.match(/\b(tt\d{6,10})(?::(\d+):(\d+))?/i);
+  if (ttMatch) {
+    const imdbId = ttMatch[1].toLowerCase();
+    const detectedSeason = ttMatch[2] ? Number(ttMatch[2]) : undefined;
+    const isMovieHint = /\/movie\//i.test(input);
+    const isSeriesHint = /\/series\//i.test(input) || Boolean(ttMatch[2]);
+    let mediaType: "series" | "movie" = isMovieHint ? "movie" : "series";
+    if (!isMovieHint && !isSeriesHint) {
+      // Auto-detect via Cinemeta: check series first, fallback to movie if no episodes
+      const sMeta = await getShowMeta("series", imdbId);
+      if (sMeta.episodes.length === 0) {
+        const mMeta = await getShowMeta("movie", imdbId);
+        if (mMeta.name !== imdbId) mediaType = "movie";
+      }
+    }
+    return { imdbId, mediaType, detectedSeason };
+  }
+
+  // 3. Stremio share links: https://www.strem.io/s/series/slug-2321542 or /s/movie/slug-12042730
+  const shareMatch = input.match(/strem\.io\/s\/(series|movie)\/[^/?#]*?-(\d{5,10})(?:[/?#]|$)/i);
+  if (shareMatch) {
+    const mediaType = shareMatch[1].toLowerCase() === "movie" ? "movie" : "series";
+    const digits = shareMatch[2].padStart(7, "0");
+    return { imdbId: `tt${digits}`, mediaType };
+  }
+
+  // 4. Generic strem.io / web.stremio.com URL fallback: fetch page HTML and extract tt ID
+  if (/^https?:\/\/[^/]*strem\.?io/i.test(input)) {
+    try {
+      const res = await fetch(input, {
+        redirect: "follow",
+        signal: AbortSignal.timeout(8_000),
+      });
+      const finalUrl = res.url;
+      const html = await res.text();
+      const m = (finalUrl + " " + html).match(/\b(tt\d{7,10})\b/);
+      if (m) {
+        const isMovie = /\/movie\//i.test(finalUrl) || /"type"\s*:\s*"movie"/i.test(html);
+        return { imdbId: m[1], mediaType: isMovie ? "movie" : "series" };
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return null;
+}
+
+app.get("/api/resolve", async (c) => {
+  const input = (c.req.query("input") || "").trim();
+  if (!input) return c.json({ resolved: null });
+  const resolved = await resolveInputToShow(input);
+  if (!resolved) return c.json({ resolved: null });
+  const meta = await getShowMeta(resolved.mediaType, resolved.imdbId);
+  const seasonMap = new Map<number, number>();
+  for (const ep of meta.episodes) {
+    seasonMap.set(ep.season, (seasonMap.get(ep.season) ?? 0) + 1);
+  }
+  const seasons = Array.from(seasonMap.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([season, episodeCount]) => ({ season, episodeCount }));
+  return c.json({
+    resolved: {
+      id: meta.id,
+      type: meta.type,
+      name: meta.name,
+      originalLang: meta.originalLang,
+      totalEpisodes: meta.type === "movie" ? 1 : meta.episodes.length,
+      seasons,
+      detectedSeason: resolved.detectedSeason,
+    },
+  });
+});
+
 app.get("/api/search", async (c) => {
   const q = (c.req.query("q") || "").trim();
   if (!q) return c.json({ matches: [] });
@@ -211,16 +316,22 @@ app.post("/api/translate/show", async (c) => {
   let mediaType = body?.mediaType;
 
   if (!imdbId && body?.query?.trim()) {
-    const matches = await searchCinemeta(body.query.trim());
-    if (matches.length === 0) {
-      return c.json({ error: `Nenhum título encontrado para "${body.query.trim()}".` }, 404);
+    const resolved = await resolveInputToShow(body.query.trim());
+    if (resolved) {
+      imdbId = resolved.imdbId;
+      mediaType = mediaType || resolved.mediaType;
+    } else {
+      const matches = await searchCinemeta(body.query.trim());
+      if (matches.length === 0) {
+        return c.json({ error: `Nenhum título encontrado para "${body.query.trim()}".` }, 404);
+      }
+      imdbId = matches[0].id;
+      mediaType = mediaType || matches[0].type;
     }
-    imdbId = matches[0].id;
-    mediaType = mediaType || matches[0].type;
   }
 
   if (!imdbId) {
-    return c.json({ error: "Informe o nome da série/filme (query) ou imdbId." }, 400);
+    return c.json({ error: "Cole o link do Stremio/IMDb ou digite o nome da série." }, 400);
   }
 
   try {

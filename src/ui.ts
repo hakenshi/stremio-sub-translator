@@ -679,7 +679,7 @@ export function renderDashboard(config: AppConfig): string {
         <h3 class="panel-title">Traduzir série ou filme</h3>
         <div class="control-box">
           <div class="search-row">
-            <input class="field" id="qTitle" placeholder="Digite o nome (ex: Moral Orel, Zyuranger)..." oninput="debouncedSearch()" onkeydown="if(event.key==='Enter') handleEnter()" />
+            <input class="field" id="qTitle" placeholder="Cole o link do Stremio (ou digite o nome)..." oninput="debouncedInput()" onkeydown="if(event.key==='Enter') handleEnter()" />
           </div>
           <div class="results-list" id="searchResults"></div>
 
@@ -694,8 +694,8 @@ export function renderDashboard(config: AppConfig): string {
         </div>
 
         <div class="howto">
-          <p><strong>No Stremio:</strong> abra Addons, clique em adicionar e cole o link lá do topo.</p>
-          <p>Digite o nome acima e clique em <strong>Traduzir tudo</strong> — ou apenas dê play no Stremio para traduzir automaticamente.</p>
+          <p><strong>Dica:</strong> no Stremio, clique em compartilhar na página da série, copie o link e cole acima (também aceita link do IMDb ou nome).</p>
+          <p><strong>Instalar no Stremio:</strong> vá em Addons, clique em adicionar e cole o link lá do topo.</p>
         </div>
       </aside>
 
@@ -777,9 +777,54 @@ export function renderDashboard(config: AppConfig): string {
       showToast('Link do Stremio copiado');
     }
 
-    function debouncedSearch() {
+    function looksLikeLinkOrId(val) {
+      return /(strem\.?io|imdb\.com|kitsu:\d+|\btt\d{6,10}\b)/i.test(val);
+    }
+
+    function applyResolvedMeta(meta) {
+      selectedShow = { id: meta.id, type: meta.type, name: meta.name };
+      selectedMeta = meta;
+      const summary = document.getElementById('selectedSummary');
+      const pickerWrap = document.getElementById('seasonPickerWrap');
+      const select = document.getElementById('seasonSelect');
+      summary.style.display = 'block';
+      if (meta.type === 'movie') {
+        summary.innerHTML = '<strong>' + esc(meta.name) + '</strong> (Filme · original: ' + esc(meta.originalLang) + ')';
+        pickerWrap.style.display = 'none';
+      } else {
+        const seasons = meta.seasons || [];
+        summary.innerHTML = '<strong>' + esc(meta.name) + '</strong> (' + seasons.length + (seasons.length === 1 ? ' temporada' : ' temporadas') + ', ' + meta.totalEpisodes + ' episódios · original: ' + esc(meta.originalLang) + ')';
+        if (seasons.length > 0) {
+          let opts = '<option value="all">Todas as temporadas (' + meta.totalEpisodes + ' episódios)</option>';
+          for (const s of seasons) {
+            opts += '<option value="' + s.season + '">Temporada ' + s.season + ' (' + s.episodeCount + (s.episodeCount === 1 ? ' episódio' : ' episódios') + ')</option>';
+          }
+          select.innerHTML = opts;
+          pickerWrap.style.display = 'block';
+        } else {
+          pickerWrap.style.display = 'none';
+        }
+      }
+      updateActionLabel();
+    }
+
+    function debouncedInput() {
       clearTimeout(searchDebounce);
       const q = document.getElementById('qTitle').value.trim();
+      if (!q) {
+        selectedShow = null;
+        selectedMeta = null;
+        document.getElementById('searchResults').innerHTML = '';
+        document.getElementById('selectedSummary').style.display = 'none';
+        document.getElementById('seasonPickerWrap').style.display = 'none';
+        updateActionLabel();
+        return;
+      }
+      if (looksLikeLinkOrId(q)) {
+        document.getElementById('searchResults').innerHTML = '';
+        searchDebounce = setTimeout(() => resolveLink(q), 120);
+        return;
+      }
       if (q.length < 2) {
         document.getElementById('searchResults').innerHTML = '';
         return;
@@ -787,10 +832,37 @@ export function renderDashboard(config: AppConfig): string {
       searchDebounce = setTimeout(() => searchShow(), 320);
     }
 
+    async function resolveLink(input) {
+      const summary = document.getElementById('selectedSummary');
+      const pickerWrap = document.getElementById('seasonPickerWrap');
+      summary.style.display = 'block';
+      summary.textContent = 'Identificando link do Stremio...';
+      pickerWrap.style.display = 'none';
+      try {
+        const res = await fetch('/api/resolve?input=' + encodeURIComponent(input));
+        const data = await res.json();
+        if (data.resolved) {
+          applyResolvedMeta(data.resolved);
+        } else {
+          selectedShow = null;
+          selectedMeta = null;
+          summary.innerHTML = '<span class="q-err">Não consegui identificar esse link. Tente copiar o link da página da série no Stremio ou o link do IMDb.</span>';
+          updateActionLabel();
+        }
+      } catch (e) {
+        summary.innerHTML = '<span class="q-err">Erro ao ler link: ' + esc(e.message) + '</span>';
+      }
+    }
+
     async function handleEnter() {
       clearTimeout(searchDebounce);
       const q = document.getElementById('qTitle').value.trim();
       if (!q) return;
+      if (looksLikeLinkOrId(q)) {
+        if (!selectedShow) await resolveLink(q);
+        if (selectedShow) return triggerTranslateAll();
+        return;
+      }
       if (selectedShow && selectedShow.name.toLowerCase() === q.toLowerCase()) {
         return triggerTranslateAll();
       }
@@ -861,23 +933,7 @@ export function renderDashboard(config: AppConfig): string {
       try {
         const res = await fetch('/api/meta/' + encodeURIComponent(m.type) + '/' + encodeURIComponent(m.id));
         const meta = await res.json();
-        selectedMeta = meta;
-        if (meta.type === 'movie') {
-          summary.innerHTML = '<strong>' + esc(meta.name) + '</strong> (Filme · idioma original: ' + esc(meta.originalLang) + ')';
-          pickerWrap.style.display = 'none';
-        } else {
-          const seasons = meta.seasons || [];
-          summary.innerHTML = '<strong>' + esc(meta.name) + '</strong> (' + seasons.length + (seasons.length === 1 ? ' temporada' : ' temporadas') + ', ' + meta.totalEpisodes + ' episódios · original: ' + esc(meta.originalLang) + ')';
-          if (seasons.length > 0) {
-            let opts = '<option value="all">Todas as temporadas (' + meta.totalEpisodes + ' episódios)</option>';
-            for (const s of seasons) {
-              opts += '<option value="' + s.season + '">Temporada ' + s.season + ' (' + s.episodeCount + (s.episodeCount === 1 ? ' episódio' : ' episódios') + ')</option>';
-            }
-            select.innerHTML = opts;
-            pickerWrap.style.display = 'block';
-          }
-        }
-        updateActionLabel();
+        applyResolvedMeta(meta);
       } catch (e) {
         summary.innerHTML = '<span class="q-err">Falha ao carregar temporadas: ' + esc(e.message) + '</span>';
       }
