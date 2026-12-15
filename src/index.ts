@@ -30,6 +30,9 @@ function applyPersistedSettings() {
     const n = Number(saved.maxCuesPerCall);
     if (Number.isInteger(n) && n >= 40 && n <= 600) config.maxCuesPerCall = n;
   }
+  if (saved.autoTranslateOnPlay !== undefined) {
+    config.autoTranslateOnPlay = saved.autoTranslateOnPlay === "true";
+  }
   if (saved.prefetchSeason !== undefined) {
     config.prefetchSeason = saved.prefetchSeason === "true";
   }
@@ -91,23 +94,30 @@ function handleSubtitlesRequest(mediaType: string, rawId: string, rawExtra?: str
   const extra = parseExtraParams(rawExtra);
   const filenameHint = extra.filename;
 
-  // Kick off current episode + full season prefetch immediately in background
-  void manager
-    .ensureEpisode({
-      mediaType,
-      videoId,
-      filenameHint,
-      triggerSeasonPrefetch: true,
-    })
-    .catch((err) => {
-      console.warn(`[http] Background trigger failed for ${videoId}: ${err?.message ?? err}`);
-    });
+  const isCached = Boolean(manager.getCached(videoId));
+
+  // Manual-first mode: only serve subtitles already translated via the UI unless autoTranslateOnPlay is explicitly enabled
+  if (!isCached && !config.autoTranslateOnPlay) {
+    return { subtitles: [] };
+  }
+
+  if (config.autoTranslateOnPlay) {
+    void manager
+      .ensureEpisode({
+        mediaType,
+        videoId,
+        filenameHint,
+        triggerSeasonPrefetch: config.prefetchSeason,
+      })
+      .catch((err) => {
+        console.warn(`[http] Background trigger failed for ${videoId}: ${err?.message ?? err}`);
+      });
+  }
 
   const qs = new URLSearchParams({ type: mediaType });
   if (filenameHint) qs.set("filename", filenameHint);
 
   const srtUrl = `${config.publicBaseUrl}/srt/${encodeURIComponent(videoId)}.srt?${qs.toString()}`;
-  const isCached = Boolean(manager.getCached(videoId));
 
   return {
     subtitles: [
@@ -141,12 +151,28 @@ app.get("/srt/:id", async (c) => {
   const mediaType = c.req.query("type") || (videoId.includes(":") ? "series" : "movie");
   const filenameHint = c.req.query("filename") || undefined;
 
+  const cached = manager.getCached(videoId);
+  if (cached) {
+    return new Response(cached.srt_content, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "Access-Control-Allow-Origin": "*",
+      },
+    });
+  }
+
+  if (!config.autoTranslateOnPlay && !manager.isInFlight(videoId)) {
+    return c.json({ error: "Legenda ainda não traduzida. Adicione o link na interface web." }, 404);
+  }
+
   try {
     const rec = await manager.ensureEpisode({
       mediaType,
       videoId,
       filenameHint,
-      triggerSeasonPrefetch: true,
+      triggerSeasonPrefetch: config.prefetchSeason,
     });
     return new Response(rec.srt_content, {
       status: 200,
@@ -182,6 +208,7 @@ app.get("/api/status", (c) =>
       model: `${config.opencodeProvider}/${config.opencodeModel}`,
       seasonConcurrency: config.seasonConcurrency,
       maxCuesPerCall: config.maxCuesPerCall,
+      autoTranslateOnPlay: config.autoTranslateOnPlay,
       prefetchSeason: config.prefetchSeason,
       stripHonorifics: config.stripHonorifics,
       stremioServerUrl: config.stremioServerUrl,
@@ -200,6 +227,7 @@ app.get("/api/settings", (c) =>
     opencodeModel: `${config.opencodeProvider}/${config.opencodeModel}`,
     seasonConcurrency: config.seasonConcurrency,
     maxCuesPerCall: config.maxCuesPerCall,
+    autoTranslateOnPlay: config.autoTranslateOnPlay,
     prefetchSeason: config.prefetchSeason,
     stripHonorifics: config.stripHonorifics,
     stremioServerUrl: config.stremioServerUrl,
@@ -213,6 +241,7 @@ app.put("/api/settings", async (c) => {
     opencodeModel?: string;
     seasonConcurrency?: number;
     maxCuesPerCall?: number;
+    autoTranslateOnPlay?: boolean;
     prefetchSeason?: boolean;
     stripHonorifics?: boolean;
     stremioServerUrl?: string;
@@ -248,6 +277,10 @@ app.put("/api/settings", async (c) => {
       db.setSetting("maxCuesPerCall", String(n));
     }
   }
+  if (typeof body.autoTranslateOnPlay === "boolean") {
+    config.autoTranslateOnPlay = body.autoTranslateOnPlay;
+    db.setSetting("autoTranslateOnPlay", String(body.autoTranslateOnPlay));
+  }
   if (typeof body.prefetchSeason === "boolean") {
     config.prefetchSeason = body.prefetchSeason;
     db.setSetting("prefetchSeason", String(body.prefetchSeason));
@@ -270,6 +303,7 @@ app.put("/api/settings", async (c) => {
       opencodeModel: `${config.opencodeProvider}/${config.opencodeModel}`,
       seasonConcurrency: config.seasonConcurrency,
       maxCuesPerCall: config.maxCuesPerCall,
+      autoTranslateOnPlay: config.autoTranslateOnPlay,
       prefetchSeason: config.prefetchSeason,
       stripHonorifics: config.stripHonorifics,
       stremioServerUrl: config.stremioServerUrl,

@@ -12,6 +12,7 @@ export interface AppConfig {
   dbPath: string;
   maxCuesPerCall: number;
   seasonConcurrency: number;
+  autoTranslateOnPlay: boolean;
   prefetchSeason: boolean;
   stripHonorifics: boolean;
 }
@@ -73,7 +74,8 @@ export function loadConfig(): AppConfig {
     dbPath: process.env.DB_PATH || "./data/subtitles.db",
     maxCuesPerCall: Number(process.env.MAX_CUES_PER_CALL || "160"),
     seasonConcurrency: Number(process.env.SEASON_CONCURRENCY || "4"),
-    prefetchSeason: (process.env.PREFETCH_SEASON ?? "true").toLowerCase() !== "false",
+    autoTranslateOnPlay: (process.env.AUTO_TRANSLATE_ON_PLAY ?? "false").toLowerCase() === "true",
+    prefetchSeason: (process.env.PREFETCH_SEASON ?? "false").toLowerCase() === "true",
     stripHonorifics: (process.env.STRIP_HONORIFICS ?? "true").toLowerCase() !== "false",
   };
 }

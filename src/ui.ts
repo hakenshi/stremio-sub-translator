@@ -1070,8 +1070,12 @@ export function renderDashboard(config: AppConfig): string {
                   Remover honoríficos japoneses (-san, -chan, -kun, -senpai)
                 </label>
                 <label class="toggle-row">
+                  <input type="checkbox" id="cfgAutoOnPlay" />
+                  Traduzir automaticamente ao dar play no Stremio (desligado = só traduz o que você colar aqui)
+                </label>
+                <label class="toggle-row">
                   <input type="checkbox" id="cfgPrefetch" />
-                  Ao abrir um episódio no Stremio, traduzir o restante da temporada automaticamente
+                  Quando automático estiver ligado, pré-traduzir o resto da temporada
                 </label>
               </div>
             </div>
@@ -1849,6 +1853,7 @@ export function renderDashboard(config: AppConfig): string {
         document.getElementById('cfgModelCustom').value = cfg.opencodeModel || '';
         document.getElementById('cfgLang').value = cfg.targetLang || 'pt-BR';
         document.getElementById('cfgHonorifics').checked = Boolean(cfg.stripHonorifics);
+        document.getElementById('cfgAutoOnPlay').checked = Boolean(cfg.autoTranslateOnPlay);
         document.getElementById('cfgPrefetch').checked = Boolean(cfg.prefetchSeason);
         document.getElementById('cfgStremioUrl').value = cfg.stremioServerUrl || 'http://127.0.0.1:11470';
         settingsLoaded = true;
@@ -1864,6 +1869,7 @@ export function renderDashboard(config: AppConfig): string {
         opencodeModel: document.getElementById('cfgModelCustom').value.trim(),
         targetLang: document.getElementById('cfgLang').value,
         stripHonorifics: document.getElementById('cfgHonorifics').checked,
+        autoTranslateOnPlay: document.getElementById('cfgAutoOnPlay').checked,
         prefetchSeason: document.getElementById('cfgPrefetch').checked,
         stremioServerUrl: document.getElementById('cfgStremioUrl').value.trim(),
       };

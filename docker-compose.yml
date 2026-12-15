@@ -17,7 +17,8 @@ services:
       OPENCODE_MODEL: "${OPENCODE_MODEL:-opencode/deepseek-v4.1-flash-free}"
       STREMIO_SERVER_URL: "http://host.docker.internal:11470"
       DB_PATH: "/data/subtitles.db"
-      PREFETCH_SEASON: "${PREFETCH_SEASON:-true}"
+      AUTO_TRANSLATE_ON_PLAY: "${AUTO_TRANSLATE_ON_PLAY:-false}"
+      PREFETCH_SEASON: "${PREFETCH_SEASON:-false}"
       SEASON_CONCURRENCY: "${SEASON_CONCURRENCY:-4}"
     volumes:
       - ./data:/data
