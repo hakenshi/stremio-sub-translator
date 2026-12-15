@@ -3,6 +3,30 @@ import { applyShift, computeSubtitleSync } from "./sync";
 
 const CINEMETA_BASE = "https://v3-cinemeta.strem.io";
 const OPENSUBS_V3_BASE = "https://opensubtitles-v3.strem.io";
+const TORRENTIO_BASE = "https://torrentio.strem.fun";
+
+const DEFAULT_TRACKERS = [
+  "tracker:udp://tracker.opentrackr.org:1337/announce",
+  "tracker:udp://open.stealth.si:80/announce",
+  "tracker:udp://open.demonii.com:1337/announce",
+  "tracker:udp://tracker.torrent.eu.org:451/announce",
+  "tracker:udp://exodus.desync.com:6969/announce",
+  "tracker:udp://tracker.qu.ax:6969/announce",
+  "tracker:http://nyaa.tracker.wf:7777/announce",
+];
+
+export interface TorrentioCandidate {
+  infoHash: string;
+  fileIdx: number;
+  filename: string;
+  title: string;
+  name: string;
+  seeds: number;
+  sizeMB: number | null;
+  isMkv: boolean;
+  is1080p: boolean;
+  sources: string[];
+}
 
 const COUNTRY_TO_LANG: Record<string, string> = {
   japan: "jpn",
@@ -197,7 +221,89 @@ interface ProbeTrack {
   tags?: { language?: string; title?: string };
 }
 
-async function probeTracks(streamUrl: string): Promise<ProbeTrack[]> {
+export async function fetchTorrentioStreams(
+  mediaType: string,
+  videoId: string
+): Promise<TorrentioCandidate[]> {
+  const mt = mediaType === "movie" ? "movie" : "series";
+  const url = `${TORRENTIO_BASE}/stream/${mt}/${encodeURIComponent(videoId)}.json`;
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { streams?: Array<Record<string, any>> };
+    const out: TorrentioCandidate[] = [];
+    for (const s of data.streams ?? []) {
+      const infoHash = typeof s.infoHash === "string" ? s.infoHash.toLowerCase() : "";
+      if (!infoHash) continue;
+      const title = String(s.title ?? s.description ?? "");
+      const name = String(s.name ?? "");
+      const bh = (s.behaviorHints ?? {}) as Record<string, any>;
+      const filename = String(bh.filename ?? title.split("\n")[0] ?? "");
+      const seedsMatch = title.match(/👤\s*(\d+)/);
+      const seeds = seedsMatch ? Number(seedsMatch[1]) : 0;
+      const sizeMatch = title.match(/💾\s*([\d.]+)\s*(GB|MB|KB)/i);
+      let sizeMB: number | null = null;
+      if (sizeMatch) {
+        const val = Number(sizeMatch[1]);
+        const unit = sizeMatch[2].toUpperCase();
+        sizeMB = unit === "GB" ? val * 1024 : unit === "KB" ? val / 1024 : val;
+      }
+      const rawSources: string[] = Array.isArray(s.sources) ? s.sources.map(String) : [];
+      const sources = Array.from(new Set([...rawSources, `dht:${infoHash}`, ...DEFAULT_TRACKERS]));
+      out.push({
+        infoHash,
+        fileIdx: typeof s.fileIdx === "number" ? s.fileIdx : 0,
+        filename,
+        title,
+        name,
+        seeds,
+        sizeMB,
+        isMkv: /\.mkv$/i.test(filename),
+        is1080p: /1080p/i.test(`${name} ${title} ${filename}`),
+        sources,
+      });
+    }
+    // Primary sort: most seeds descending (1080p tiebreak)
+    out.sort((a, b) => {
+      if (b.seeds !== a.seeds) return b.seeds - a.seeds;
+      if (a.is1080p !== b.is1080p) return a.is1080p ? -1 : 1;
+      return (a.sizeMB ?? 99999) - (b.sizeMB ?? 99999);
+    });
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function ensureTorrentInStremio(
+  stremioServerUrl: string,
+  cand: TorrentioCandidate
+): Promise<boolean> {
+  try {
+    const res = await fetch(`${stremioServerUrl}/${cand.infoHash}/create`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        torrent: { infoHash: cand.infoHash },
+        peerSearch: {
+          sources: cand.sources,
+          min: 40,
+          max: 200,
+        },
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function probeTracks(streamUrl: string, timeoutMs = 20_000, signal?: AbortSignal): Promise<ProbeTrack[]> {
+  if (signal?.aborted) return [];
   const proc = Bun.spawn(
     [
       "ffprobe",
@@ -211,19 +317,34 @@ async function probeTracks(streamUrl: string): Promise<ProbeTrack[]> {
     ],
     { stdout: "pipe", stderr: "pipe" }
   );
+  const killProc = () => {
+    try {
+      proc.kill();
+    } catch {}
+  };
+  const timer = setTimeout(killProc, timeoutMs);
+  signal?.addEventListener("abort", killProc, { once: true });
   const out = await new Response(proc.stdout).text();
   const code = await proc.exited;
-  if (code !== 0) return [];
-  const data = JSON.parse(out) as { streams?: ProbeTrack[] };
-  return data.streams ?? [];
+  clearTimeout(timer);
+  signal?.removeEventListener("abort", killProc);
+  if (code !== 0 || !out.trim()) return [];
+  try {
+    const data = JSON.parse(out) as { streams?: ProbeTrack[] };
+    return data.streams ?? [];
+  } catch {
+    return [];
+  }
 }
 
 export async function extractEmbeddedSubtitle(
   streamUrl: string,
   preferLang?: string,
-  timeoutMs = 120_000
+  timeoutMs = 180_000,
+  signal?: AbortSignal
 ): Promise<{ cues: Cue[]; lang: string } | null> {
-  const tracks = await probeTracks(streamUrl);
+  if (signal?.aborted) return null;
+  const tracks = await probeTracks(streamUrl, Math.min(25_000, timeoutMs), signal);
   const textCodecs = new Set(["ass", "ssa", "subrip", "srt", "webvtt", "mov_text"]);
 
   const candidates = tracks
@@ -261,14 +382,17 @@ export async function extractEmbeddedSubtitle(
     ],
     { stdout: "pipe", stderr: "pipe" }
   );
-  const timer = setTimeout(() => {
+  const killProc = () => {
     try {
       proc.kill();
     } catch {}
-  }, timeoutMs);
+  };
+  const timer = setTimeout(killProc, timeoutMs);
+  signal?.addEventListener("abort", killProc, { once: true });
   const raw = await new Response(proc.stdout).text();
   const code = await proc.exited;
   clearTimeout(timer);
+  signal?.removeEventListener("abort", killProc);
   if (code !== 0 || !raw.trim()) return null;
 
   const cues = parseSubtitleAuto(raw);
@@ -282,6 +406,7 @@ export async function resolveBestSource(opts: {
   filenameHint?: string;
   stremioServerUrl: string;
   skipLocalSyncCheck?: boolean;
+  signal?: AbortSignal;
   onLog?: (msg: string) => void;
 }): Promise<ResolvedSource> {
   const log = opts.onLog ?? (() => {});
@@ -290,9 +415,23 @@ export async function resolveBestSource(opts: {
   const meta = await getShowMeta(opts.mediaType, imdbId);
   log(`Título: ${meta.name} (idioma original estimado: ${meta.originalLang})`);
 
+  // Fetch Torrentio top-seeded streams to guide OpenSubtitles release matching & enable MKV fallback
+  let torrentioStreams: TorrentioCandidate[] = [];
+  let effectiveFilename = opts.filenameHint;
+  if (!effectiveFilename) {
+    torrentioStreams = await fetchTorrentioStreams(opts.mediaType, opts.videoId);
+    if (torrentioStreams.length > 0) {
+      const top = torrentioStreams[0];
+      effectiveFilename = top.filename || undefined;
+      log(
+        `Torrentio: ${torrentioStreams.length} fontes (top: ${top.seeds} seeds · ${top.sizeMB ? `${Math.round(top.sizeMB)} MB` : "?"} · ${top.filename})`
+      );
+    }
+  }
+
   // 1. Fetch OpenSubtitles candidates, prioritizing the original language of the work
   log("Consultando OpenSubtitles v3...");
-  const allSubs = await fetchOpenSubtitles(opts.mediaType, opts.videoId, opts.filenameHint);
+  const allSubs = await fetchOpenSubtitles(opts.mediaType, opts.videoId, effectiveFilename);
   const langPriority = (lang: string): number => {
     const l = lang.toLowerCase();
     if (l === meta.originalLang) return 0;
@@ -380,11 +519,16 @@ export async function resolveBestSource(opts: {
     }
   }
 
-  // 2. Fallback: Embedded subtitle directly from Stremio local MKV stream (essential for underground/Super Sentai)
-  if (stremioFile) {
-    log("Nenhuma legenda externa válida; extraindo faixa embutida do MKV via ffmpeg...");
+  // 2. Fallback A: Embedded subtitle from an already-loaded Stremio local MKV stream
+  if (stremioFile && !opts.signal?.aborted) {
+    log("Nenhuma legenda externa válida; extraindo faixa embutida do MKV já aberto no Stremio...");
     if (!embeddedRef) {
-      embeddedRef = await extractEmbeddedSubtitle(stremioFile.url, meta.originalLang);
+      embeddedRef = await extractEmbeddedSubtitle(
+        stremioFile.url,
+        meta.originalLang,
+        180_000,
+        opts.signal
+      );
     }
     if (embeddedRef && embeddedRef.cues.length >= 5) {
       log(`Faixa embutida extraída (${embeddedRef.lang}): ${embeddedRef.cues.length} falas`);
@@ -399,7 +543,59 @@ export async function resolveBestSource(opts: {
     }
   }
 
+  // 3. Fallback B: Pull top-seeded Torrentio stream through Stremio's local engine and extract embedded MKV subs
+  if (!opts.signal?.aborted) {
+    if (torrentioStreams.length === 0) {
+      torrentioStreams = await fetchTorrentioStreams(opts.mediaType, opts.videoId);
+    }
+    // Prefer reasonable-sized seeded streams (most seeds first, preferring MKV for embedded text subs)
+    const viable = torrentioStreams
+      .filter((t) => t.seeds > 0 && (t.sizeMB === null || t.sizeMB <= 4500))
+      .sort((a, b) => {
+        // Rank primarily by seeds, with a gentle MKV preference for embedded subtitle tracks
+        const score = (t: TorrentioCandidate) =>
+          t.seeds * (t.isMkv ? 1.35 : 1.0) * (t.is1080p ? 1.1 : 1.0) * (t.sizeMB && t.sizeMB > 2200 ? 0.65 : 1.0);
+        return score(b) - score(a);
+      })
+      .slice(0, 4);
+
+    if (viable.length > 0) {
+      log(`Fallback Torrentio: testando até ${viable.length} torrents com mais seeds via Stremio local...`);
+      for (const cand of viable) {
+        if (opts.signal?.aborted) throw new Error("CANCELLED");
+        const sizeStr = cand.sizeMB ? `${Math.round(cand.sizeMB)} MB` : "?";
+        log(`Abrindo torrent (${cand.seeds} seeds, ${sizeStr}): ${cand.filename}`);
+        const ok = await ensureTorrentInStremio(opts.stremioServerUrl, cand);
+        if (!ok) {
+          log(`Servidor local do Stremio indisponível em ${opts.stremioServerUrl}`);
+          break;
+        }
+        const streamUrl = `${opts.stremioServerUrl}/${cand.infoHash}/${cand.fileIdx}`;
+        const extracted = await extractEmbeddedSubtitle(
+          streamUrl,
+          meta.originalLang,
+          240_000,
+          opts.signal
+        );
+        if (extracted && extracted.cues.length >= 5) {
+          log(
+            `Legenda embutida extraída do Torrentio (${extracted.lang}): ${extracted.cues.length} falas`
+          );
+          return {
+            cues: extracted.cues,
+            sourceLang: extracted.lang,
+            sourceKind: "embedded",
+            syncOffset: 0,
+            showTitle: meta.name,
+            originalLang: meta.originalLang,
+          };
+        }
+        log(`Sem legenda de texto embutida em ${cand.filename} — tentando próximo...`);
+      }
+    }
+  }
+
   throw new Error(
-    `Nenhuma legenda em ${meta.originalLang}/eng encontrada para ${opts.videoId} (${meta.name}) no OpenSubtitles nem no Stremio local.`
+    `Nenhuma legenda em ${meta.originalLang}/eng encontrada para ${opts.videoId} (${meta.name}) no OpenSubtitles nem nos torrents do Torrentio.`
   );
 }

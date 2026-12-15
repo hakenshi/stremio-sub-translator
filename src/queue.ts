@@ -175,6 +175,7 @@ export class TranslationManager {
         filenameHint: opts.filenameHint,
         stremioServerUrl: this.config.stremioServerUrl,
         skipLocalSyncCheck: opts.skipLocalSyncCheck,
+        signal,
         onLog: log,
       });
 
