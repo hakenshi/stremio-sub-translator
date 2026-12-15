@@ -89,23 +89,23 @@ export const SettingsView: FC<SettingsViewProps> = ({
   };
 
   const fieldCls =
-    "w-full h-9 px-3 rounded-xl border border-white/[0.1] focus:border-[#7B5BF5] bg-[#0B0A14] text-[13.5px] text-white outline-none";
+    "w-full h-9 px-3 rounded-xl border border-zinc-800 focus:border-zinc-500 bg-[#09090B] text-[13.5px] text-zinc-100 outline-none";
 
   return (
     <div class="flex-1 overflow-y-auto px-5 md:px-10 pt-2 pb-14">
       <div class="max-w-[760px] mx-auto w-full">
         <div class="mb-6">
-          <h2 class="text-[22px] font-semibold tracking-tight text-white">Configurações</h2>
-          <p class="text-[13px] text-[#9895B3] mt-0.5">
+          <h2 class="text-[22px] font-semibold tracking-tight text-zinc-100">Configurações</h2>
+          <p class="text-[13px] text-zinc-500 mt-0.5">
             Salvas no SQLite e aplicadas na hora sem reiniciar.
           </p>
         </div>
 
-        <div class="border border-white/[0.08] rounded-2xl bg-white/[0.03] divide-y divide-white/[0.06] overflow-hidden">
+        <div class="border border-zinc-800/90 rounded-2xl bg-[#111113] divide-y divide-zinc-800/80 overflow-hidden">
           <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="text-sm font-medium text-white">Modelo do OpenCode</div>
-              <div class="text-xs text-[#9895B3] mt-1">
+              <div class="text-sm font-medium text-zinc-100">Modelo do OpenCode</div>
+              <div class="text-xs text-zinc-500 mt-1">
                 Modelos sem thinking (ex: gpt-6-luna-fast ou gemini-2.5-flash) gastam menos tokens e
                 são mais rápidos.
               </div>
@@ -117,7 +117,7 @@ export const SettingsView: FC<SettingsViewProps> = ({
                 onChange={(e) => setModel((e.target as HTMLSelectElement).value)}
               >
                 {models.map((m) => (
-                  <option key={m} value={m} class="bg-[#121121]">
+                  <option key={m} value={m} class="bg-[#111113]">
                     {m}
                     {m.includes("-free") ? " (grátis)" : ""}
                   </option>
@@ -134,8 +134,8 @@ export const SettingsView: FC<SettingsViewProps> = ({
 
           <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="text-sm font-medium text-white">Traduções simultâneas</div>
-              <div class="text-xs text-[#9895B3] mt-1">
+              <div class="text-sm font-medium text-zinc-100">Traduções simultâneas</div>
+              <div class="text-xs text-zinc-500 mt-1">
                 Quantos episódios traduzir em paralelo na fila.
               </div>
             </div>
@@ -144,10 +144,10 @@ export const SettingsView: FC<SettingsViewProps> = ({
                 <button
                   key={n}
                   type="button"
-                  class={`min-w-10 h-8.5 px-2.5 rounded-full border font-mono text-[13px] font-medium cursor-pointer transition-colors ${
+                  class={`min-w-10 h-8.5 px-2.5 rounded-full border tabular-nums text-[13px] font-medium cursor-pointer transition-colors ${
                     concurrency === n
-                      ? "bg-[#7B5BF5] border-[#7B5BF5] text-white"
-                      : "bg-[#0B0A14] border-white/[0.1] text-[#9895B3] hover:text-white"
+                      ? "bg-zinc-100 border-zinc-100 text-zinc-950"
+                      : "bg-[#09090B] border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:border-zinc-700"
                   }`}
                   onClick={() => setConcurrency(n)}
                 >
@@ -159,8 +159,8 @@ export const SettingsView: FC<SettingsViewProps> = ({
 
           <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="text-sm font-medium text-white">Falas por lote</div>
-              <div class="text-xs text-[#9895B3] mt-1">
+              <div class="text-sm font-medium text-zinc-100">Falas por lote</div>
+              <div class="text-xs text-zinc-500 mt-1">
                 Quantas falas enviar por request ao modelo (160–250 funciona bem).
               </div>
             </div>
@@ -169,10 +169,10 @@ export const SettingsView: FC<SettingsViewProps> = ({
                 <button
                   key={n}
                   type="button"
-                  class={`min-w-10 h-8.5 px-2.5 rounded-full border font-mono text-[13px] font-medium cursor-pointer transition-colors ${
+                  class={`min-w-10 h-8.5 px-2.5 rounded-full border tabular-nums text-[13px] font-medium cursor-pointer transition-colors ${
                     batchSize === n
-                      ? "bg-[#7B5BF5] border-[#7B5BF5] text-white"
-                      : "bg-[#0B0A14] border-white/[0.1] text-[#9895B3] hover:text-white"
+                      ? "bg-zinc-100 border-zinc-100 text-zinc-950"
+                      : "bg-[#09090B] border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:border-zinc-700"
                   }`}
                   onClick={() => setBatchSize(n)}
                 >
@@ -184,50 +184,50 @@ export const SettingsView: FC<SettingsViewProps> = ({
 
           <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="text-sm font-medium text-white">Idioma das legendas</div>
-              <div class="text-xs text-[#9895B3] mt-1">Idioma final gerado para o Stremio.</div>
+              <div class="text-sm font-medium text-zinc-100">Idioma das legendas</div>
+              <div class="text-xs text-zinc-500 mt-1">Idioma final gerado para o Stremio.</div>
             </div>
             <select
               class={fieldCls}
               value={targetLang}
               onChange={(e) => setTargetLang((e.target as HTMLSelectElement).value)}
             >
-              <option value="pt-BR" class="bg-[#121121]">Português (Brasil)</option>
-              <option value="pt-PT" class="bg-[#121121]">Português (Portugal)</option>
-              <option value="es" class="bg-[#121121]">Espanhol</option>
-              <option value="en" class="bg-[#121121]">Inglês</option>
-              <option value="fr" class="bg-[#121121]">Francês</option>
+              <option value="pt-BR" class="bg-[#111113]">Português (Brasil)</option>
+              <option value="pt-PT" class="bg-[#111113]">Português (Portugal)</option>
+              <option value="es" class="bg-[#111113]">Espanhol</option>
+              <option value="en" class="bg-[#111113]">Inglês</option>
+              <option value="fr" class="bg-[#111113]">Francês</option>
             </select>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="text-sm font-medium text-white">Comportamento</div>
-              <div class="text-xs text-[#9895B3] mt-1">Regras de adaptação e disparo automático.</div>
+              <div class="text-sm font-medium text-zinc-100">Comportamento</div>
+              <div class="text-xs text-zinc-500 mt-1">Regras de adaptação e disparo automático.</div>
             </div>
             <div class="flex flex-col gap-2.5">
-              <label class="flex items-center gap-2.5 text-[13.5px] text-white cursor-pointer">
+              <label class="flex items-center gap-2.5 text-[13.5px] text-zinc-200 cursor-pointer">
                 <input
                   type="checkbox"
-                  class="w-4 h-4 accent-[#7B5BF5] cursor-pointer"
+                  class="w-4 h-4 accent-zinc-200 cursor-pointer"
                   checked={stripHonorifics}
                   onChange={(e) => setStripHonorifics((e.target as HTMLInputElement).checked)}
                 />
                 Remover honoríficos japoneses (-san, -chan, -kun, -senpai)
               </label>
-              <label class="flex items-center gap-2.5 text-[13.5px] text-white cursor-pointer">
+              <label class="flex items-center gap-2.5 text-[13.5px] text-zinc-200 cursor-pointer">
                 <input
                   type="checkbox"
-                  class="w-4 h-4 accent-[#7B5BF5] cursor-pointer"
+                  class="w-4 h-4 accent-zinc-200 cursor-pointer"
                   checked={autoOnPlay}
                   onChange={(e) => setAutoOnPlay((e.target as HTMLInputElement).checked)}
                 />
                 Traduzir automaticamente ao dar play no Stremio
               </label>
-              <label class="flex items-center gap-2.5 text-[13.5px] text-white cursor-pointer">
+              <label class="flex items-center gap-2.5 text-[13.5px] text-zinc-200 cursor-pointer">
                 <input
                   type="checkbox"
-                  class="w-4 h-4 accent-[#7B5BF5] cursor-pointer"
+                  class="w-4 h-4 accent-zinc-200 cursor-pointer"
                   checked={prefetchSeason}
                   onChange={(e) => setPrefetchSeason((e.target as HTMLInputElement).checked)}
                 />
@@ -238,8 +238,8 @@ export const SettingsView: FC<SettingsViewProps> = ({
 
           <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="text-sm font-medium text-white">Servidor local do Stremio</div>
-              <div class="text-xs text-[#9895B3] mt-1">
+              <div class="text-sm font-medium text-zinc-100">Servidor local do Stremio</div>
+              <div class="text-xs text-zinc-500 mt-1">
                 Fallback via Torrentio quando o OpenSubtitles não tem a legenda.
               </div>
             </div>
@@ -256,13 +256,13 @@ export const SettingsView: FC<SettingsViewProps> = ({
             <div class="flex items-center gap-3">
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 h-9 px-5 rounded-full bg-[#7B5BF5] hover:bg-[#8E72F7] text-white text-[13px] font-semibold cursor-pointer transition-colors"
+                class="inline-flex items-center gap-1.5 h-9 px-5 rounded-full bg-zinc-100 hover:bg-white text-zinc-950 text-[13px] font-semibold cursor-pointer transition-colors"
                 onClick={() => void handleSave()}
               >
                 <Icon icon={Check} size={14} strokeWidth={2.4} />
                 Salvar alterações
               </button>
-              {savedHint && <span class="text-xs text-[#9895B3]">{savedHint}</span>}
+              {savedHint && <span class="text-xs text-zinc-500">{savedHint}</span>}
             </div>
           </div>
         </div>

@@ -14,14 +14,14 @@ export function renderDocument(config: AppConfig) {
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
         <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4" />
         <link rel="stylesheet" href="/public/styles.css" />
       </head>
       <body
-        class="stremio-bg text-[#F3F2F8] antialiased selection:bg-[#7B5BF5]/35 selection:text-white"
+        class="bg-[#09090B] text-zinc-100 antialiased selection:bg-white/20 selection:text-white"
         data-target-lang={config.targetLang}
         data-manifest-url={manifestUrl}
         data-concurrency={String(config.seasonConcurrency)}

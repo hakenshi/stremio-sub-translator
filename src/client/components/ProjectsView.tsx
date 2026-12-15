@@ -31,8 +31,7 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
   return (
     <div class="flex-1 overflow-y-auto px-5 md:px-10 pt-2 pb-14">
       <div class="max-w-[1440px] mx-auto w-full">
-        {/* Stremio-style pill filter & sort row */}
-        <div class="flex flex-wrap items-center gap-2 mb-7">
+        <div class="flex flex-wrap items-center gap-1.5 mb-7">
           {(
             [
               ["all", "Todos"],
@@ -46,8 +45,8 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
               type="button"
               class={`h-8 px-4 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
                 filter === id
-                  ? "bg-[#7B5BF5] text-white"
-                  : "text-[#9895B3] hover:text-white hover:bg-white/[0.06]"
+                  ? "bg-zinc-100 text-zinc-950"
+                  : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900"
               }`}
               onClick={() => setFilter(id)}
             >
@@ -55,7 +54,7 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
             </button>
           ))}
 
-          <span class="w-px h-4 bg-white/[0.1] mx-1.5" />
+          <span class="w-px h-4 bg-zinc-800 mx-2" />
 
           {(
             [
@@ -69,8 +68,8 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
               type="button"
               class={`h-8 px-3 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
                 sort === id
-                  ? "bg-white/[0.1] text-white"
-                  : "text-[#8A87A6] hover:text-white hover:bg-white/[0.05]"
+                  ? "bg-zinc-800 text-zinc-100"
+                  : "text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900"
               }`}
               onClick={() => setSort(id)}
             >
@@ -80,13 +79,14 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
         </div>
 
         {visibleShows.length === 0 ? (
-          <div class="border border-dashed border-white/[0.12] rounded-2xl px-6 py-20 text-center bg-white/[0.02]">
-            <div class="w-12 h-12 rounded-2xl bg-white/[0.05] grid place-items-center mx-auto mb-3.5 text-[#8A87A6]">
-              <Icon icon={Film} size={22} />
+          <div class="border border-dashed border-zinc-800 rounded-2xl px-6 py-20 text-center bg-zinc-950/40">
+            <div class="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 grid place-items-center mx-auto mb-3.5 text-zinc-500">
+              <Icon icon={Film} size={20} />
             </div>
-            <h3 class="text-[15px] font-semibold text-white mb-1">Sua biblioteca está vazia</h3>
-            <p class="text-[13.5px] text-[#9895B3] max-w-md mx-auto">
-              Cole o link de qualquer série ou filme do Stremio com <kbd class="font-mono text-white">Ctrl+V</kbd> ou busque pelo nome lá em cima.
+            <h3 class="text-[15px] font-semibold text-zinc-200 mb-1">Sua biblioteca está vazia</h3>
+            <p class="text-[13px] text-zinc-500 max-w-md mx-auto">
+              Cole o link de qualquer série ou filme do Stremio com{" "}
+              <kbd class="tabular-nums text-zinc-300">Ctrl+V</kbd> ou busque pelo nome lá em cima.
             </p>
           </div>
         ) : (
@@ -94,7 +94,8 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
             {visibleShows.map((show) => {
               const total = show.episodes.length;
               const pct = total > 0 ? Math.round((show.doneCount / total) * 100) : 0;
-              const isAllDone = total > 0 && show.doneCount === total && show.runningCount === 0 && show.errorCount === 0;
+              const isAllDone =
+                total > 0 && show.doneCount === total && show.runningCount === 0 && show.errorCount === 0;
               const isActive = show.runningCount + show.queuedCount > 0;
               const hasErr = show.errorCount > 0;
               const stremioUrl = `stremio:///detail/${show.mediaType}/${encodeURIComponent(show.imdbId)}`;
@@ -103,9 +104,11 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
                 <article
                   key={show.imdbId}
                   class="group flex flex-col cursor-pointer"
-                  onClick={() => onOpenDrawer(show.imdbId, undefined, isActive || hasErr ? "console" : "episodes")}
+                  onClick={() =>
+                    onOpenDrawer(show.imdbId, undefined, isActive || hasErr ? "console" : "episodes")
+                  }
                 >
-                  <div class="relative aspect-[2/3] w-full rounded-xl overflow-hidden bg-[#171526] ring-1 ring-white/[0.08] group-hover:ring-2 group-hover:ring-[#7B5BF5] transition-all duration-150 group-hover:-translate-y-0.5 shadow-lg shadow-black/40">
+                  <div class="relative aspect-[2/3] w-full rounded-xl overflow-hidden bg-zinc-900 ring-1 ring-zinc-800 group-hover:ring-zinc-400 transition-all duration-150 group-hover:-translate-y-0.5 shadow-lg shadow-black/50">
                     <img
                       class="w-full h-full object-cover"
                       src={posterUrl(show.imdbId)}
@@ -116,64 +119,60 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
                       }}
                     />
 
-                    {/* Subtle top-left status badge (just like Stremio's corner badge) */}
                     {isAllDone && (
                       <div
-                        class="absolute top-2 left-2 w-6 h-6 rounded-full bg-[#F5C451] text-[#111018] grid place-items-center shadow-md"
+                        class="absolute top-2 left-2 w-6 h-6 rounded-full bg-zinc-100/95 text-zinc-950 grid place-items-center shadow"
                         title={`${show.doneCount}/${total} legendas prontas`}
                       >
-                        <Icon icon={Check} size={13} strokeWidth={3} />
+                        <Icon icon={Check} size={13} strokeWidth={2.8} />
                       </div>
                     )}
 
                     {isActive && (
-                      <div class="absolute top-2 left-2 inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[#0B0A14]/85 backdrop-blur-sm border border-[#7B5BF5]/60 text-white font-mono text-[11px] font-semibold">
-                        <Icon icon={Loader2} size={11} class="text-[#9B82FF] animate-spin" />
+                      <div class="absolute top-2 left-2 inline-flex items-center gap-1 h-6 px-2 rounded-full bg-zinc-950/85 backdrop-blur-sm border border-zinc-700 text-zinc-100 tabular-nums text-[11px] font-medium">
+                        <Icon icon={Loader2} size={11} class="text-zinc-300 animate-spin" />
                         {show.doneCount}/{total}
                       </div>
                     )}
 
                     {!isActive && hasErr && (
-                      <div class="absolute top-2 left-2 inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[#0B0A14]/85 backdrop-blur-sm border border-rose-500/60 text-rose-300 font-mono text-[11px] font-semibold">
-                        <Icon icon={AlertCircle} size={11} class="text-rose-400" />
+                      <div class="absolute top-2 left-2 inline-flex items-center gap-1 h-6 px-2 rounded-full bg-zinc-950/85 backdrop-blur-sm border border-[#B94A4A]/60 text-[#E08A8A] tabular-nums text-[11px] font-medium">
+                        <Icon icon={AlertCircle} size={11} class="text-[#C86464]" />
                         {show.errorCount}
                       </div>
                     )}
 
-                    {/* Episode count pill on hover or partial completion */}
                     {!isActive && !isAllDone && show.doneCount > 0 && (
-                      <div class="absolute top-2 right-2 h-6 px-2 rounded-full bg-[#0B0A14]/80 backdrop-blur-sm text-[#E5E3F2] font-mono text-[11px] grid place-items-center">
+                      <div class="absolute top-2 right-2 h-6 px-2 rounded-full bg-zinc-950/80 backdrop-blur-sm text-zinc-200 tabular-nums text-[11px] grid place-items-center">
                         {show.doneCount}/{total}
                       </div>
                     )}
 
-                    {/* Hover play button */}
                     <a
                       href={stremioUrl}
                       title="Abrir no Stremio"
                       onClick={(e) => e.stopPropagation()}
-                      class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-between p-2.5"
+                      class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-between p-2.5"
                     >
-                      <span class="font-mono text-[11px] text-white/85">
+                      <span class="tabular-nums text-[11px] text-zinc-300">
                         {show.doneCount}/{total} eps
                       </span>
-                      <span class="w-8 h-8 rounded-full bg-[#7B5BF5] hover:bg-[#8E72F7] text-white grid place-items-center shadow-md">
+                      <span class="w-8 h-8 rounded-full bg-zinc-100 hover:bg-white text-zinc-950 grid place-items-center shadow-md">
                         <Icon icon={Play} size={13} strokeWidth={2.5} />
                       </span>
                     </a>
 
-                    {/* Thin bottom progress line when translating or partially translated */}
                     {(isActive || (pct > 0 && pct < 100)) && (
-                      <div class="absolute inset-x-0 bottom-0 h-1 bg-black/60">
+                      <div class="absolute inset-x-0 bottom-0 h-1 bg-black/70">
                         <div
-                          class={`h-full ${isActive ? "bg-[#7B5BF5]" : "bg-[#F5C451]"}`}
+                          class="h-full bg-zinc-200"
                           style={{ width: `${Math.max(pct, isActive ? 10 : 0)}%` }}
                         />
                       </div>
                     )}
                   </div>
 
-                  <h3 class="mt-2.5 text-[13px] font-medium text-[#E8E6F3] group-hover:text-white text-center leading-snug line-clamp-2 px-0.5">
+                  <h3 class="mt-2.5 text-[13px] font-medium text-zinc-300 group-hover:text-white text-center leading-snug line-clamp-2 px-0.5">
                     {show.title}
                   </h3>
                 </article>

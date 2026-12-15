@@ -1,25 +1,13 @@
 :root {
   color-scheme: dark;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
   font-family: var(--font-sans);
 }
 
-.stremio-bg {
-  background-color: #0B0A14;
-  background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(74, 59, 148, 0.28), transparent 70%);
-  background-attachment: fixed;
-}
-
-.font-mono {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(123, 91, 245, 0.25) transparent;
+  scrollbar-color: #27272A transparent;
 }

@@ -202,10 +202,10 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
 
   return (
     <div class="relative w-full max-w-[460px] mx-auto">
-      <div class="flex items-center gap-2.5 h-10 pl-4 pr-3 rounded-full bg-white/[0.06] hover:bg-white/[0.08] focus-within:bg-white/[0.1] border border-white/[0.06] focus-within:border-[#7B5BF5]/60 transition-colors">
+      <div class="flex items-center gap-2.5 h-10 pl-4 pr-3 rounded-full bg-zinc-900 hover:bg-zinc-800/80 focus-within:bg-zinc-900 border border-zinc-800 focus-within:border-zinc-600 transition-colors">
         <input
           ref={inputRef}
-          class="flex-1 min-w-0 bg-transparent text-[13.5px] text-white placeholder:text-[#8A87A6] outline-none"
+          class="flex-1 min-w-0 bg-transparent text-[13.5px] text-zinc-100 placeholder:text-zinc-500 outline-none"
           value={value}
           placeholder="Buscar série ou colar link do Stremio (Ctrl+V)"
           onInput={(e) => handleInput((e.target as HTMLInputElement).value)}
@@ -215,26 +215,26 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
         {value ? (
           <button
             type="button"
-            class="text-[#8A87A6] hover:text-white cursor-pointer"
+            class="text-zinc-500 hover:text-zinc-200 cursor-pointer"
             onClick={clear}
             title="Limpar"
           >
             <Icon icon={X} size={15} />
           </button>
         ) : (
-          <Icon icon={Search} size={16} class="text-[#8A87A6]" />
+          <Icon icon={Search} size={15} class="text-zinc-500" />
         )}
       </div>
 
       {open && (
-        <div class="absolute top-[calc(100%+10px)] left-1/2 -translate-x-1/2 w-[min(540px,calc(100vw-32px))] bg-[#161426] border border-white/[0.1] rounded-2xl p-4 z-40 shadow-2xl shadow-black/75">
-          {statusMsg && <div class="text-xs text-[#9895B3]">{statusMsg}</div>}
-          {errorMsg && <div class="text-xs text-rose-300">{errorMsg}</div>}
+        <div class="absolute top-[calc(100%+10px)] left-1/2 -translate-x-1/2 w-[min(540px,calc(100vw-32px))] bg-[#121215] border border-zinc-800 rounded-2xl p-4 z-40 shadow-2xl shadow-black/80">
+          {statusMsg && <div class="text-xs text-zinc-400">{statusMsg}</div>}
+          {errorMsg && <div class="text-xs text-[#D97777]">{errorMsg}</div>}
 
           {resolved && (
             <div class="flex gap-4 items-start">
               <img
-                class="w-14 h-21 rounded-lg object-cover bg-[#0B0A14] border border-white/[0.08] shrink-0"
+                class="w-14 h-21 rounded-lg object-cover bg-zinc-950 border border-zinc-800 shrink-0"
                 src={posterUrl(resolved.id)}
                 alt=""
                 onError={(e: Event) => {
@@ -242,8 +242,8 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                 }}
               />
               <div class="flex-1 min-w-0">
-                <div class="text-[15px] font-semibold text-white truncate">{resolved.name}</div>
-                <div class="text-xs text-[#9895B3] mt-0.5">
+                <div class="text-[15px] font-semibold text-zinc-100 truncate">{resolved.name}</div>
+                <div class="text-xs text-zinc-400 mt-0.5">
                   {countTxt} · idioma original: {resolved.originalLang}
                 </div>
 
@@ -253,8 +253,8 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                       type="button"
                       class={`h-7 px-3 rounded-full text-xs cursor-pointer transition-colors ${
                         scope === "all"
-                          ? "bg-[#7B5BF5] text-white font-medium"
-                          : "bg-white/[0.06] text-[#B8B5CE] hover:bg-white/[0.1] hover:text-white"
+                          ? "bg-zinc-100 text-zinc-950 font-medium"
+                          : "bg-zinc-800/80 text-zinc-400 hover:text-zinc-100"
                       }`}
                       onClick={() => setScope("all")}
                     >
@@ -266,8 +266,8 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                         type="button"
                         class={`h-7 px-3 rounded-full text-xs cursor-pointer transition-colors ${
                           scope === s.season
-                            ? "bg-[#7B5BF5] text-white font-medium"
-                            : "bg-white/[0.06] text-[#B8B5CE] hover:bg-white/[0.1] hover:text-white"
+                            ? "bg-zinc-100 text-zinc-950 font-medium"
+                            : "bg-zinc-800/80 text-zinc-400 hover:text-zinc-100"
                         }`}
                         onClick={() => setScope(s.season)}
                       >
@@ -280,7 +280,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                 <div class="flex items-center gap-2 mt-3.5">
                   <button
                     type="button"
-                    class="h-8 px-4 rounded-full bg-[#7B5BF5] hover:bg-[#8C6FF7] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer transition-colors"
+                    class="h-8 px-4 rounded-full bg-zinc-100 hover:bg-white disabled:opacity-50 text-zinc-950 text-xs font-semibold cursor-pointer transition-colors"
                     disabled={submitting}
                     onClick={() => void submitTranslate()}
                   >
@@ -288,7 +288,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                   </button>
                   <button
                     type="button"
-                    class="h-8 px-3 rounded-full text-xs text-[#9895B3] hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                    class="h-8 px-3 rounded-full text-xs text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
                     onClick={clear}
                   >
                     Cancelar
@@ -304,11 +304,11 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                 <button
                   key={`${m.type}:${m.id}`}
                   type="button"
-                  class="flex items-center gap-3 w-full px-2.5 py-2 rounded-xl hover:bg-white/[0.06] text-left cursor-pointer transition-colors"
+                  class="flex items-center gap-3 w-full px-2.5 py-2 rounded-xl hover:bg-zinc-800/70 text-left cursor-pointer transition-colors"
                   onClick={() => void resolveLink(m.id, m.type)}
                 >
                   <img
-                    class="w-8 h-12 rounded-md object-cover bg-[#0B0A14] shrink-0"
+                    class="w-8 h-12 rounded-md object-cover bg-zinc-950 shrink-0"
                     src={posterUrl(m.id)}
                     alt=""
                     onError={(e: Event) => {
@@ -316,8 +316,8 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                     }}
                   />
                   <div class="min-w-0">
-                    <div class="text-[13.5px] font-medium text-white truncate">{m.name}</div>
-                    <div class="text-xs text-[#9895B3]">
+                    <div class="text-[13.5px] font-medium text-zinc-100 truncate">{m.name}</div>
+                    <div class="text-xs text-zinc-500">
                       {m.type === "movie" ? "Filme" : "Série"}
                       {m.year ? ` · ${m.year}` : ""}
                     </div>

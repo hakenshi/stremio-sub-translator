@@ -197,7 +197,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
       />
 
       <div
-        class={`fixed right-5 bottom-5 z-[70] bg-[#1B1930] border border-white/[0.12] text-white px-4 py-2.5 rounded-xl text-[13px] font-medium shadow-2xl shadow-black/60 transition-all duration-150 pointer-events-none ${
+        class={`fixed right-5 bottom-5 z-[70] bg-zinc-900 border border-zinc-700 text-zinc-100 px-4 py-2.5 rounded-xl text-[13px] font-medium shadow-2xl shadow-black/70 transition-all duration-150 pointer-events-none ${
           toast.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-1.5"
         }`}
         role="status"

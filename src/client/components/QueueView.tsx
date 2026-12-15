@@ -91,15 +91,15 @@ export const QueueView: FC<QueueViewProps> = ({
     <div class="flex-1 overflow-y-auto px-5 md:px-10 pt-2 pb-14">
       <div class="max-w-[1280px] mx-auto w-full">
         <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
             {FILTERS.map((f) => (
               <button
                 key={f.id}
                 type="button"
                 class={`h-8 px-4 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
                   filter === f.id
-                    ? "bg-[#7B5BF5] text-white"
-                    : "text-[#9895B3] hover:text-white hover:bg-white/[0.06]"
+                    ? "bg-zinc-100 text-zinc-950"
+                    : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900"
                 }`}
                 onClick={() => onChangeFilter(f.id)}
               >
@@ -112,7 +112,7 @@ export const QueueView: FC<QueueViewProps> = ({
             {errored.length > 0 && (
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] text-xs font-medium text-white cursor-pointer"
+                class="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-100 cursor-pointer"
                 onClick={onRetryAllErrors}
               >
                 <Icon icon={RotateCcw} size={13} />
@@ -122,7 +122,7 @@ export const QueueView: FC<QueueViewProps> = ({
             {running.length + queued.length > 0 && (
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-medium text-rose-200 cursor-pointer"
+                class="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[#B94A4A]/15 hover:bg-[#B94A4A]/25 border border-[#B94A4A]/35 text-xs font-medium text-[#E5A3A3] cursor-pointer"
                 onClick={onCancelAll}
               >
                 <Icon icon={X} size={13} />
@@ -132,7 +132,7 @@ export const QueueView: FC<QueueViewProps> = ({
             {inactive.length > 0 && (
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs text-[#9895B3] hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 cursor-pointer"
                 onClick={onClearInactive}
               >
                 <Icon icon={Trash2} size={13} />
@@ -143,36 +143,36 @@ export const QueueView: FC<QueueViewProps> = ({
         </div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-          <div class="bg-white/[0.03] border border-white/[0.07] rounded-2xl px-4 py-3.5">
-            <div class="text-xs text-[#9895B3]">Slots ativos</div>
-            <div class="mt-1 font-mono text-xl font-semibold text-white">
+          <div class="bg-[#111113] border border-zinc-800/90 rounded-2xl px-4 py-3.5">
+            <div class="text-xs text-zinc-500">Slots ativos</div>
+            <div class="mt-1 tabular-nums text-xl font-semibold text-zinc-100">
               {running.length}/{concurrency}
             </div>
-            <div class="mt-0.5 text-xs text-[#696685]">{queued.length} na fila</div>
+            <div class="mt-0.5 text-xs text-zinc-500">{queued.length} na fila</div>
           </div>
-          <div class="bg-white/[0.03] border border-white/[0.07] rounded-2xl px-4 py-3.5">
-            <div class="text-xs text-[#9895B3]">Input tokens</div>
-            <div class="mt-1 font-mono text-xl font-semibold text-white">{fmtTok(sumIn)}</div>
-            <div class="mt-0.5 text-xs text-[#696685]">enviados ao modelo</div>
+          <div class="bg-[#111113] border border-zinc-800/90 rounded-2xl px-4 py-3.5">
+            <div class="text-xs text-zinc-500">Input tokens</div>
+            <div class="mt-1 tabular-nums text-xl font-semibold text-zinc-100">{fmtTok(sumIn)}</div>
+            <div class="mt-0.5 text-xs text-zinc-500">enviados ao modelo</div>
           </div>
-          <div class="bg-white/[0.03] border border-white/[0.07] rounded-2xl px-4 py-3.5">
-            <div class="text-xs text-[#9895B3]">Output tokens</div>
-            <div class="mt-1 font-mono text-xl font-semibold text-white">{fmtTok(sumOut)}</div>
-            <div class="mt-0.5 text-xs text-[#696685]">falas traduzidas</div>
+          <div class="bg-[#111113] border border-zinc-800/90 rounded-2xl px-4 py-3.5">
+            <div class="text-xs text-zinc-500">Output tokens</div>
+            <div class="mt-1 tabular-nums text-xl font-semibold text-zinc-100">{fmtTok(sumOut)}</div>
+            <div class="mt-0.5 text-xs text-zinc-500">falas traduzidas</div>
           </div>
-          <div class="bg-white/[0.03] border border-white/[0.07] rounded-2xl px-4 py-3.5">
-            <div class="text-xs text-[#9895B3]">Thinking tokens</div>
-            <div class="mt-1 font-mono text-xl font-semibold text-white">{fmtTok(sumThink)}</div>
-            <div class="mt-0.5 text-xs text-[#696685]">
+          <div class="bg-[#111113] border border-zinc-800/90 rounded-2xl px-4 py-3.5">
+            <div class="text-xs text-zinc-500">Thinking tokens</div>
+            <div class="mt-1 tabular-nums text-xl font-semibold text-zinc-100">{fmtTok(sumThink)}</div>
+            <div class="mt-0.5 text-xs text-zinc-500">
               {totalTok > 0 ? `${Math.round((sumThink / totalTok) * 100)}% do total` : "sem dados"}
             </div>
           </div>
         </div>
 
         {filtered.length === 0 ? (
-          <div class="border border-dashed border-white/[0.12] rounded-2xl px-6 py-14 text-center bg-white/[0.02]">
-            <h3 class="text-[15px] font-semibold text-white mb-1">Nada neste filtro</h3>
-            <p class="text-[13px] text-[#9895B3]">
+          <div class="border border-dashed border-zinc-800 rounded-2xl px-6 py-14 text-center bg-zinc-950/40">
+            <h3 class="text-[15px] font-semibold text-zinc-200 mb-1">Nada neste filtro</h3>
+            <p class="text-[13px] text-zinc-500">
               {filter === "active"
                 ? "Nenhuma tradução em andamento agora."
                 : filter === "error"
@@ -181,8 +181,8 @@ export const QueueView: FC<QueueViewProps> = ({
             </p>
           </div>
         ) : (
-          <div class="border border-white/[0.07] rounded-2xl overflow-hidden bg-white/[0.02]">
-            <div class="grid grid-cols-[66px_minmax(0,1fr)_auto] md:grid-cols-[72px_minmax(0,1.4fr)_150px_110px_76px_96px] items-center gap-3.5 px-4 h-9 text-xs font-medium text-[#696685] border-b border-white/[0.07] bg-black/25">
+          <div class="border border-zinc-800/90 rounded-2xl overflow-hidden bg-[#111113]">
+            <div class="grid grid-cols-[66px_minmax(0,1fr)_auto] md:grid-cols-[72px_minmax(0,1.4fr)_150px_110px_76px_96px] items-center gap-3.5 px-4 h-9 text-xs font-medium text-zinc-500 border-b border-zinc-800/90 bg-zinc-950/60">
               <span>Ep</span>
               <span>Episódio</span>
               <span class="hidden md:block">Tokens</span>
@@ -214,30 +214,30 @@ export const QueueView: FC<QueueViewProps> = ({
 
               const dotCls =
                 j.status === "done"
-                  ? "bg-emerald-400"
+                  ? "bg-[#4B8B6B]"
                   : isRunning || isQueued
-                    ? "bg-[#9B82FF] animate-pulse"
+                    ? "bg-zinc-200 animate-pulse"
                     : isError
-                      ? "bg-rose-500"
-                      : "bg-[#696685]";
+                      ? "bg-[#B94A4A]"
+                      : "bg-zinc-600";
 
               return (
                 <div
                   key={j.video_id}
-                  class="grid grid-cols-[66px_minmax(0,1fr)_auto] md:grid-cols-[72px_minmax(0,1.4fr)_150px_110px_76px_96px] items-center gap-3.5 px-4 py-2.5 border-b border-white/[0.05] last:border-b-0 hover:bg-white/[0.04] cursor-pointer transition-colors"
+                  class="grid grid-cols-[66px_minmax(0,1fr)_auto] md:grid-cols-[72px_minmax(0,1.4fr)_150px_110px_76px_96px] items-center gap-3.5 px-4 py-2.5 border-b border-zinc-800/60 last:border-b-0 hover:bg-zinc-900/70 cursor-pointer transition-colors"
                   onClick={() =>
                     onInspectJob(imdbId, j.video_id, isError || isRunning ? "console" : "metrics")
                   }
                 >
-                  <span class="font-mono text-xs font-semibold text-white">
+                  <span class="tabular-nums text-xs font-semibold text-zinc-200">
                     {parseEpCode(j.video_id)}
                   </span>
 
                   <div class="min-w-0">
-                    <div class="text-[13.5px] font-medium text-white truncate">
+                    <div class="text-[13.5px] font-medium text-zinc-100 truncate">
                       {j.show_title || j.video_id}
                     </div>
-                    <div class={`text-xs truncate mt-0.5 ${isError ? "text-rose-300" : "text-[#9895B3]"}`}>
+                    <div class={`text-xs truncate mt-0.5 ${isError ? "text-[#DC8A8A]" : "text-zinc-500"}`}>
                       {isError && j.error ? j.error : lastLog}
                     </div>
                   </div>
@@ -246,22 +246,22 @@ export const QueueView: FC<QueueViewProps> = ({
                     {tot > 0 ? (
                       <>
                         <TokenBar input={inp} output={out} reasoning={thk} />
-                        <div class="flex justify-between font-mono text-[11px] text-[#9895B3]">
+                        <div class="flex justify-between tabular-nums text-[11px] text-zinc-500">
                           <span>{fmtTok(tot)}</span>
                           <span>{thk > 0 ? `${Math.round((thk / tot) * 100)}% think` : ""}</span>
                         </div>
                       </>
                     ) : (
-                      <span class="font-mono text-xs text-[#696685]">—</span>
+                      <span class="tabular-nums text-xs text-zinc-600">—</span>
                     )}
                   </div>
 
-                  <span class="hidden md:inline-flex items-center gap-2 text-xs text-[#9895B3]">
+                  <span class="hidden md:inline-flex items-center gap-2 text-xs text-zinc-400">
                     <span class={`w-2 h-2 rounded-full shrink-0 ${dotCls}`} />
                     {STATUS_LABELS[j.status]}
                   </span>
 
-                  <span class="hidden md:block font-mono text-xs text-[#9895B3] text-right">
+                  <span class="hidden md:block tabular-nums text-xs text-zinc-400 text-right">
                     {isRunning ? fmtClock(elapsed) : fmtHuman(elapsed)}
                   </span>
 
@@ -269,7 +269,7 @@ export const QueueView: FC<QueueViewProps> = ({
                     {isRunning || isQueued ? (
                       <button
                         type="button"
-                        class="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-xs text-rose-200 cursor-pointer"
+                        class="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-[#B94A4A]/15 hover:bg-[#B94A4A]/25 text-xs text-[#E5A3A3] cursor-pointer"
                         onClick={() => onCancelJob(j.video_id)}
                       >
                         Cancelar
@@ -277,7 +277,7 @@ export const QueueView: FC<QueueViewProps> = ({
                     ) : isError || isCancelled ? (
                       <button
                         type="button"
-                        class="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-white/[0.08] hover:bg-white/[0.14] text-xs font-medium text-white cursor-pointer"
+                        class="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-100 cursor-pointer"
                         onClick={() => onRetryJob(j.video_id)}
                       >
                         <Icon icon={RotateCcw} size={11} />
@@ -286,7 +286,7 @@ export const QueueView: FC<QueueViewProps> = ({
                     ) : (
                       <button
                         type="button"
-                        class="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-xs text-[#9895B3] hover:text-white hover:bg-white/[0.07] cursor-pointer"
+                        class="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-xs text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer"
                         onClick={() => onInspectJob(imdbId, j.video_id, "console")}
                       >
                         <Icon icon={Terminal} size={12} />

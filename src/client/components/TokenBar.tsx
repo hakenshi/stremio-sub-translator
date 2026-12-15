@@ -9,12 +9,10 @@ interface TokenBarProps {
 
 export const TokenBar: FC<TokenBarProps> = ({ input, output, reasoning, lg }) => {
   const total = input + output + reasoning;
-  const h = lg ? "h-2.5" : "h-1.5";
+  const h = lg ? "h-2" : "h-1.5";
 
   if (total <= 0) {
-    return (
-      <div class={`flex ${h} w-full rounded-full overflow-hidden bg-[#0E0F12] border border-[#242833]`} />
-    );
+    return <div class={`flex ${h} w-full rounded-full overflow-hidden bg-zinc-950 border border-zinc-800`} />;
   }
 
   const pIn = ((input / total) * 100).toFixed(2);
@@ -22,10 +20,10 @@ export const TokenBar: FC<TokenBarProps> = ({ input, output, reasoning, lg }) =>
   const pThk = ((reasoning / total) * 100).toFixed(2);
 
   return (
-    <div class={`flex ${h} w-full rounded-full overflow-hidden bg-[#0E0F12] border border-[#242833] gap-px`}>
-      <div class="bg-sky-400" style={{ width: `${pIn}%` }} />
-      <div class="bg-emerald-400" style={{ width: `${pOut}%` }} />
-      <div class="bg-[#F5C451]" style={{ width: `${pThk}%` }} />
+    <div class={`flex ${h} w-full rounded-full overflow-hidden bg-zinc-950 border border-zinc-800 gap-px`}>
+      <div class="bg-zinc-500" style={{ width: `${pIn}%` }} />
+      <div class="bg-zinc-200" style={{ width: `${pOut}%` }} />
+      <div class="bg-zinc-700" style={{ width: `${pThk}%` }} />
     </div>
   );
 };
