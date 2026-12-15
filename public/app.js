@@ -354,8 +354,11 @@ async function selectQuickMatch(idx) {
   if (!m) return;
   const drawer = document.getElementById("previewDrawer");
   drawer.innerHTML = `<div class="preview-meta">Carregando temporadas de ${esc(m.name)}...</div>`;
-  const res = await fetch(`/api/meta/${encodeURIComponent(m.type)}/${encodeURIComponent(m.id)}`);
-  renderResolvedPreview(await res.json());
+  const res = await fetch(
+    `/api/resolve?input=${encodeURIComponent(m.id)}&type=${encodeURIComponent(m.type)}`
+  );
+  const data = await res.json();
+  if (data.resolved) renderResolvedPreview(data.resolved);
 }
 
 async function triggerQuickTranslate() {

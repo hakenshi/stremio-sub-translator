@@ -646,3 +646,34 @@ CORE RULES:
     return { translations: allTranslations, glossary: extractedGlossary, tokens: totalTokens };
   }
 }
+
+const FALLBACK_MODELS = [
+  "opencode/deepseek-v4.1-flash-free",
+  "opencode/flint-v1.1-free",
+  "opencode/hy4-flash-free",
+  "opencode/mimo-v2.6-flash-free",
+];
+
+let cachedModels: { at: number; models: string[] } | null = null;
+
+export async function listAvailableModels(): Promise<string[]> {
+  if (cachedModels && Date.now() - cachedModels.at < 300_000) {
+    return cachedModels.models;
+  }
+  try {
+    const proc = Bun.spawn(["opencode", "models"], { stdout: "pipe", stderr: "pipe" });
+    const out = await new Response(proc.stdout).text();
+    await proc.exited;
+    const models = out
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.includes("/") && !l.startsWith(">") && !l.includes(" "));
+    if (models.length > 0) {
+      cachedModels = { at: Date.now(), models };
+      return models;
+    }
+  } catch {
+    // fall back to built-in free models
+  }
+  return FALLBACK_MODELS;
+}
