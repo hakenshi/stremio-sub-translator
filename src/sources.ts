@@ -54,10 +54,18 @@ export interface ShowMeta {
   id: string;
   type: string;
   name: string;
+  year?: string;
+  description?: string;
   country: string;
   genres: string[];
   originalLang: string;
-  episodes: Array<{ id: string; season: number; episode: number; title?: string }>;
+  episodes: Array<{
+    id: string;
+    season: number;
+    episode: number;
+    title?: string;
+    thumbnail?: string;
+  }>;
 }
 
 export interface OpenSubEntry {
@@ -119,13 +127,16 @@ export async function getShowMeta(mediaType: string, imdbId: string): Promise<Sh
       id: String(v.id ?? `${imdbId}:${v.season}:${v.episode}`),
       season: Number(v.season),
       episode: Number(v.episode),
-      title: v.title ? String(v.title) : undefined,
+      title: v.name ? String(v.name) : v.title ? String(v.title) : undefined,
+      thumbnail: v.thumbnail ? String(v.thumbnail) : undefined,
     }));
 
   const meta: ShowMeta = {
     id: imdbId,
     type: mt,
     name: String(m.name ?? imdbId),
+    year: m.releaseInfo ? String(m.releaseInfo) : undefined,
+    description: m.description ? String(m.description) : undefined,
     country,
     genres,
     originalLang: guessOriginalLang(country, genres),

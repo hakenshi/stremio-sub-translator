@@ -48,6 +48,11 @@ export function createApiRoutes(
       const q = (c.req.query("q") || "").trim();
       return c.json({ matches: q ? await searchCinemeta(q) : [] });
     })
+    .get("/show/:type/:imdbId", async (c) => {
+      const mediaType = c.req.param("type") === "movie" ? "movie" : "series";
+      const imdbId = decodeURIComponent(c.req.param("imdbId"));
+      return c.json(await getShowMeta(mediaType, imdbId));
+    })
     .post("/translate/show", async (c) => {
       const body = await c.req.json<{
         query?: string;
