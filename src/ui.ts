@@ -2,232 +2,758 @@ import type { AppConfig } from "./config";
 
 export function renderDashboard(config: AppConfig): string {
   const manifestUrl = `${config.publicBaseUrl}/manifest.json`;
+  const modelLabel = `${config.opencodeProvider}/${config.opencodeModel}`;
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Stremio Sub Translator — Live Queue</title>
+  <title>Cabine de Legendas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0c0d10;
-      --card: #14161c;
-      --border: #232734;
-      --text: #e6e8ef;
-      --muted: #8b92a6;
-      --accent: #7c5cff;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --red: #ef4444;
-      --blue: #38bdf8;
+      --room: #12151C;
+      --console: #181C26;
+      --console-raised: #1E2432;
+      --ink: #EEF0F4;
+      --muted: #8B95AB;
+      --sub-gold: #F2C94C;
+      --sub-gold-dim: rgba(242, 201, 76, 0.14);
+      --ok: #4ADE80;
+      --ok-dim: rgba(74, 222, 128, 0.13);
+      --err: #F87171;
+      --err-dim: rgba(248, 113, 113, 0.14);
+      --hairline: #252B3B;
+      --hairline-strong: #343C52;
     }
+
     * { box-sizing: border-box; }
-    body {
+
+    html, body {
       margin: 0;
-      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
+      padding: 0;
+      background: var(--room);
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 18px 60px; }
-    header {
+
+    .page {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 24px 72px;
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+    }
+
+    .brand-lang {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .addon-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--console);
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      padding: 6px 6px 6px 12px;
+    }
+
+    .addon-url {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12.5px;
+      color: var(--muted);
+      user-select: all;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+
+    .btn:focus-visible, input:focus-visible {
+      outline: 2px solid var(--sub-gold);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--sub-gold);
+      color: #14161D;
+    }
+    .btn-primary:hover { background: #F7D56B; }
+
+    .btn-subtle {
+      background: var(--console-raised);
+      border-color: var(--hairline-strong);
+      color: var(--ink);
+      padding: 6px 12px;
+      font-size: 12.5px;
+    }
+    .btn-subtle:hover { border-color: var(--sub-gold); }
+
+    .btn-text {
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .btn-text:hover { color: var(--ink); }
+
+    .btn-remove {
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .btn-remove:hover { color: var(--err); }
+
+    .field {
+      width: 100%;
+      background: var(--room);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 14px;
+    }
+    .field::placeholder { color: #636C82; }
+
+    /* Focal Hero: Cinema Projection Stage */
+    .stage {
+      position: relative;
+      margin: 24px 0 32px;
+      background: radial-gradient(120% 100% at 85% 0%, rgba(242, 201, 76, 0.08) 0%, rgba(24, 28, 38, 1) 58%);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 14px;
+      padding: 26px 28px;
+      overflow: hidden;
+    }
+
+    .stage-top {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 20px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
     }
-    h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
-    .meta { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .manifest-bar {
-      display: flex; align-items: center; gap: 8px;
-      background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;
+
+    .stage-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--sub-gold);
     }
-    .manifest-bar code { font-size: 12px; color: var(--blue); }
-    button {
-      background: var(--accent); color: #fff; border: 0; border-radius: 6px;
-      padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+
+    .stage-status.idle { color: var(--ok); }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
     }
-    button:hover { filter: brightness(1.12); }
-    button.ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
-    button.ghost:hover { color: var(--text); border-color: #3a4156; }
-    button.danger { background: transparent; border: 1px solid #3f1d24; color: #f87171; padding: 4px 8px; }
-    button.danger:hover { background: #3f1d24; }
-    .stats {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 12px; margin-bottom: 20px;
+
+    .status-dot.live {
+      box-shadow: 0 0 0 0 rgba(242, 201, 76, 0.6);
+      animation: cinema-pulse 1.8s infinite;
     }
-    .stat {
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+
+    @keyframes cinema-pulse {
+      0% { box-shadow: 0 0 0 0 rgba(242, 201, 76, 0.55); }
+      70% { box-shadow: 0 0 0 9px rgba(242, 201, 76, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(242, 201, 76, 0); }
     }
-    .stat .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-    .stat .val { font-size: 26px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
-    .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      padding: 16px; margin-bottom: 18px;
+
+    .stage-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      font-size: 13px;
+      color: var(--muted);
     }
-    .card h2 {
-      margin: 0 0 12px; font-size: 14px; text-transform: uppercase;
-      letter-spacing: 0.06em; color: var(--muted);
-      display: flex; align-items: center; justify-content: space-between;
+
+    .stage-metrics strong {
+      color: var(--ink);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    input, select {
-      background: #0d0f14; color: var(--text); border: 1px solid var(--border);
-      border-radius: 6px; padding: 7px 10px; font-size: 13px;
+
+    .stage-body {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
     }
-    input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
-    .search-results { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .chip {
-      background: #1a1d27; border: 1px solid var(--border); border-radius: 6px;
-      padding: 6px 10px; font-size: 12px; cursor: pointer; color: var(--text);
+
+    .stage-headline {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 30px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      max-width: 640px;
     }
-    .chip:hover { border-color: var(--accent); }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #1d202b; }
-    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
-    tr:last-child td { border-bottom: 0; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-    .badge {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; text-transform: uppercase;
+
+    .stage-subtitle {
+      margin: 6px 0 0;
+      font-size: 14.5px;
+      color: var(--muted);
+      max-width: 62ch;
     }
-    .b-running { background: rgba(56, 189, 248, 0.14); color: var(--blue); }
-    .b-queued  { background: rgba(245, 158, 11, 0.14); color: var(--amber); }
-    .b-done    { background: rgba(34, 197, 94, 0.14); color: var(--green); }
-    .b-error   { background: rgba(239, 68, 68, 0.15); color: var(--red); }
-    .pulse {
-      width: 7px; height: 7px; border-radius: 50%; background: var(--blue);
-      animation: pulse 1.2s infinite;
+
+    .stage-timecode {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: clamp(28px, 4vw, 40px);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: var(--sub-gold);
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
     }
-    @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
-    .timer { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
-    .err { color: #fca5a5; font-size: 12px; max-width: 340px; word-break: break-word; }
-    .empty { color: var(--muted); font-size: 13px; padding: 12px 4px; }
-    a.link { color: var(--blue); text-decoration: none; font-size: 12px; }
-    a.link:hover { text-decoration: underline; }
+
+    .stage-cue-line {
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .stage-rail {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 3px;
+      background: transparent;
+      overflow: hidden;
+    }
+
+    .stage-rail.active::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 36%;
+      background: linear-gradient(90deg, transparent, var(--sub-gold), transparent);
+      animation: sweep 2.1s ease-in-out infinite;
+    }
+
+    @keyframes sweep {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(310%); }
+    }
+
+    /* Main Asymmetric Workbench */
+    .workbench {
+      display: grid;
+      grid-template-columns: 340px minmax(0, 1fr);
+      gap: 32px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .workbench { grid-template-columns: 1fr; gap: 28px; }
+    }
+
+    .panel-title {
+      margin: 0 0 14px;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .panel-count {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    /* Left control column */
+    .control-box {
+      background: var(--console);
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .results-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .result-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      background: var(--room);
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      padding: 9px 11px;
+      color: var(--ink);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13.5px;
+      transition: border-color 140ms ease;
+    }
+    .result-item:hover { border-color: var(--sub-gold); }
+    .result-item.selected {
+      border-color: var(--sub-gold);
+      background: var(--sub-gold-dim);
+    }
+
+    .result-meta {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .season-form {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--hairline);
+      display: grid;
+      grid-template-columns: 1fr 84px;
+      gap: 8px;
+    }
+
+    .season-form .btn-primary {
+      grid-column: 1 / -1;
+      margin-top: 4px;
+      padding: 10px 14px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .howto {
+      margin-top: 18px;
+      padding: 16px 18px;
+      border-left: 2px solid var(--hairline-strong);
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .howto p { margin: 0 0 8px; }
+    .howto p:last-child { margin: 0; }
+    .howto strong { color: var(--ink); font-weight: 600; }
+
+    /* Right column: Queue & Show-Grouped Library */
+    .section-block + .section-block {
+      margin-top: 32px;
+    }
+
+    .queue-list {
+      border-top: 1px solid var(--hairline);
+    }
+
+    .queue-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 2px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .q-title {
+      font-weight: 500;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .q-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .q-err {
+      font-size: 12px;
+      color: var(--err);
+      margin-top: 4px;
+      word-break: break-word;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .pill-running { background: var(--sub-gold-dim); color: var(--sub-gold); }
+    .pill-queued  { background: var(--console-raised); color: var(--muted); }
+    .pill-done    { background: var(--ok-dim); color: var(--ok); }
+    .pill-error   { background: var(--err-dim); color: var(--err); }
+
+    .timecode {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      min-width: 64px;
+      text-align: right;
+    }
+
+    .timecode.active { color: var(--sub-gold); font-weight: 600; }
+
+    /* Show-grouped Library */
+    .show-group {
+      border-top: 1px solid var(--hairline);
+      padding: 16px 0 6px;
+    }
+
+    .show-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .show-name {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .show-count {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .ep-row {
+      display: grid;
+      grid-template-columns: 72px minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      transition: background-color 120ms ease;
+    }
+    .ep-row:hover { background: var(--console); }
+
+    .ep-code {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--sub-gold);
+    }
+
+    .ep-info {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .ep-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ep-actions a {
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .ep-actions a:hover { background: var(--console-raised); color: var(--sub-gold); }
+
+    .empty-msg {
+      padding: 18px 0;
+      color: var(--muted);
+      font-size: 14px;
+      border-top: 1px solid var(--hairline);
+    }
+
     .toast {
-      position: fixed; bottom: 18px; right: 18px; background: #1e2230; border: 1px solid var(--accent);
-      color: var(--text); padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none;
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      background: var(--console-raised);
+      border: 1px solid var(--sub-gold);
+      color: var(--ink);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .status-dot.live, .stage-rail.active::after { animation: none; }
+      .toast, .btn, .result-item, .ep-row { transition: none; }
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <div>
-        <h1><span class="dot"></span> Stremio Sub Translator</h1>
-        <div class="meta" id="metaLine">model: ${config.opencodeProvider}/${config.opencodeModel} · target: ${config.targetLang} (${config.stremioLangCode})</div>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">
+        <h1 class="brand-title">Cabine de Legendas</h1>
+        <span class="brand-lang">Tradutor automático para ${config.targetLang}</span>
       </div>
-      <div class="manifest-bar">
-        <code id="manifestUrl">${manifestUrl}</code>
-        <button class="ghost" onclick="copyManifest()">Copiar URL</button>
+      <div class="addon-strip">
+        <span class="addon-url" id="manifestUrl">${manifestUrl}</span>
+        <button class="btn btn-subtle" onclick="copyManifest()">Copiar link do Stremio</button>
       </div>
     </header>
 
-    <section class="stats">
-      <div class="stat"><div class="label">Traduzindo Agora</div><div class="val" id="sRunning">0</div></div>
-      <div class="stat"><div class="label">Na Fila</div><div class="val" id="sQueued">0</div></div>
-      <div class="stat"><div class="label">Salvos no SQLite</div><div class="val" id="sCached">0</div></div>
-      <div class="stat"><div class="label">Tempo Médio / Ep</div><div class="val" id="sAvg">—</div></div>
-    </section>
-
-    <section class="card">
-      <h2>Disparar Temporada / Episódio Manualmente</h2>
-      <div class="row">
-        <input id="qTitle" placeholder="Buscar anime ou série (ex: Moral Orel, Zyuranger)..." style="flex:1; min-width:220px;" onkeydown="if(event.key==='Enter') searchShow()" />
-        <button class="ghost" onclick="searchShow()">Buscar</button>
-        <input id="imdbInput" placeholder="IMDb ID (ex: tt2321542)" style="width:155px;" />
-        <input id="seasonInput" type="number" min="1" value="1" style="width:72px;" title="Temporada" />
-        <button onclick="triggerSeason()">Traduzir Temporada</button>
+    <section class="stage" aria-live="polite">
+      <div class="stage-top">
+        <div class="stage-status idle" id="stageStatus">
+          <span class="status-dot" id="stageDot"></span>
+          <span id="stageStatusText">Conectando ao servidor local</span>
+        </div>
+        <div class="stage-metrics">
+          <span><strong id="mSaved">0</strong> salvas</span>
+          <span><strong id="mQueued">0</strong> na fila</span>
+          <span>Média <strong id="mAvg">—</strong></span>
+        </div>
       </div>
-      <div class="search-results" id="searchResults"></div>
+
+      <div class="stage-body">
+        <div>
+          <h2 class="stage-headline" id="stageHeadline">Pronto para traduzir</h2>
+          <p class="stage-subtitle" id="stageSubtitle">Dê play em qualquer episódio no Stremio ou dispare uma temporada inteira abaixo.</p>
+        </div>
+        <div class="stage-timecode" id="stageTimer">00:00</div>
+      </div>
+
+      <div class="stage-cue-line">
+        <span>Modelo: ${modelLabel}</span>
+        <span id="syncClock">Sincronizando...</span>
+      </div>
+      <div class="stage-rail" id="stageRail"></div>
     </section>
 
-    <section class="card">
-      <h2>
-        <span>Fila & Traduções em Tempo Real</span>
-        <span class="meta" id="lastUpdate">atualizando...</span>
-      </h2>
-      <div id="jobsWrap" class="empty">Carregando...</div>
-    </section>
+    <main class="workbench">
+      <aside>
+        <h3 class="panel-title">Traduzir temporada</h3>
+        <div class="control-box">
+          <div class="search-row">
+            <input class="field" id="qTitle" placeholder="Buscar série ou anime..." onkeydown="if(event.key==='Enter') searchShow()" />
+            <button class="btn btn-subtle" onclick="searchShow()">Buscar</button>
+          </div>
+          <div class="results-list" id="searchResults"></div>
 
-    <section class="card">
-      <h2><span>Legendas Salvas no SQLite</span></h2>
-      <div id="subsWrap" class="empty">Carregando...</div>
-    </section>
+          <div class="season-form">
+            <div>
+              <label class="field-label" for="imdbInput">ID do IMDb</label>
+              <input class="field" id="imdbInput" placeholder="tt2321542" />
+            </div>
+            <div>
+              <label class="field-label" for="seasonInput">Temporada</label>
+              <input class="field" id="seasonInput" type="number" min="1" value="1" />
+            </div>
+            <button class="btn btn-primary" onclick="triggerSeason()">Traduzir temporada</button>
+          </div>
+        </div>
+
+        <div class="howto">
+          <p><strong>No Stremio:</strong> abra Addons, clique em adicionar e cole o link lá do topo.</p>
+          <p>Ao iniciar qualquer episódio, a legenda atual é traduzida na hora e o restante da temporada entra na fila automaticamente.</p>
+        </div>
+      </aside>
+
+      <div>
+        <section class="section-block">
+          <h3 class="panel-title">
+            <span>Fila de tradução</span>
+            <span class="panel-count" id="queueCount"></span>
+          </h3>
+          <div id="queueWrap" class="empty-msg">Nenhuma tradução em andamento.</div>
+        </section>
+
+        <section class="section-block">
+          <h3 class="panel-title">
+            <span>Biblioteca traduzida</span>
+            <span class="panel-count" id="libraryCount"></span>
+          </h3>
+          <div id="libraryWrap" class="empty-msg">Nenhuma legenda salva ainda.</div>
+        </section>
+      </div>
+    </main>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status"></div>
 
   <script>
     let latestState = null;
     let clockOffsetMs = 0;
-
-    function fmtDuration(ms) {
-      if (ms == null || isNaN(ms) || ms < 0) return '—';
-      const totalSec = ms / 1000;
-      if (totalSec < 60) return totalSec.toFixed(1) + 's';
-      const m = Math.floor(totalSec / 60);
-      const s = Math.floor(totalSec % 60);
-      return m + 'm ' + String(s).padStart(2, '0') + 's';
-    }
+    let selectedImdb = null;
 
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
 
+    function fmtClock(ms) {
+      if (ms == null || isNaN(ms) || ms < 0) return '00:00';
+      const total = Math.floor(ms / 1000);
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    }
+
+    function fmtHuman(ms) {
+      if (ms == null || isNaN(ms) || ms < 0) return '—';
+      const sec = ms / 1000;
+      if (sec < 60) return sec.toFixed(1) + 's';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return m + 'm ' + String(s).padStart(2, '0') + 's';
+    }
+
+    function parseEpCode(videoId, season, episode) {
+      if (season != null && episode != null) {
+        return 'S' + String(season).padStart(2, '0') + 'E' + String(episode).padStart(2, '0');
+      }
+      const parts = String(videoId || '').split(':');
+      if (parts.length >= 3) {
+        return 'S' + String(parts[1]).padStart(2, '0') + 'E' + String(parts[2]).padStart(2, '0');
+      }
+      return 'Filme';
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
-      el.style.display = 'block';
-      clearTimeout(window._tTimer);
-      window._tTimer = setTimeout(() => el.style.display = 'none', 3000);
+      el.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
     }
 
     function copyManifest() {
       navigator.clipboard?.writeText(document.getElementById('manifestUrl').textContent);
-      showToast('URL do manifest copiada!');
+      showToast('Link do Stremio copiado');
     }
 
     async function searchShow() {
       const q = document.getElementById('qTitle').value.trim();
       if (!q) return;
       const box = document.getElementById('searchResults');
-      box.innerHTML = '<span class="meta">Buscando no Cinemeta...</span>';
+      box.innerHTML = '<span class="result-meta">Buscando títulos...</span>';
       try {
         const res = await fetch('/api/search?q=' + encodeURIComponent(q));
         const data = await res.json();
         const items = data.matches || [];
+        window._searchMatches = items;
         if (!items.length) {
-          box.innerHTML = '<span class="meta">Nenhum resultado encontrado.</span>';
+          box.innerHTML = '<span class="result-meta">Nada encontrado para "' + esc(q) + '".</span>';
           return;
         }
-        window._searchMatches = items;
         box.innerHTML = items.map((m, idx) =>
-          '<button class="chip" onclick="selectShow(' + idx + ')">' +
-          esc(m.name) + ' <span class="meta">(' + esc(m.type) + (m.year ? ' · ' + esc(m.year) : '') + ' · ' + esc(m.id) + ')</span></button>'
+          '<button class="result-item' + (selectedImdb === m.id ? ' selected' : '') + '" onclick="selectShow(' + idx + ')">' +
+            '<span>' + esc(m.name) + '</span>' +
+            '<span class="result-meta">' + esc(m.year || m.type) + '</span>' +
+          '</button>'
         ).join('');
       } catch (e) {
-        box.innerHTML = '<span class="err">Erro na busca: ' + esc(e.message) + '</span>';
+        box.innerHTML = '<span class="q-err">Não foi possível buscar agora: ' + esc(e.message) + '</span>';
       }
     }
 
     function selectShow(idx) {
       const m = (window._searchMatches || [])[idx];
       if (!m) return;
+      selectedImdb = m.id;
       document.getElementById('imdbInput').value = m.id;
-      showToast('Selecionado: ' + m.name + ' (' + m.id + ')');
+      document.querySelectorAll('.result-item').forEach((el, i) => {
+        el.classList.toggle('selected', i === idx);
+      });
+      showToast('Selecionado: ' + m.name);
     }
 
     async function triggerSeason() {
       const imdbId = document.getElementById('imdbInput').value.trim();
       const season = Number(document.getElementById('seasonInput').value || 1);
-      if (!imdbId) { showToast('Informe um IMDb ID ou busque um título.'); return; }
+      if (!imdbId) {
+        showToast('Escolha um título ou informe o ID do IMDb');
+        return;
+      }
       const res = await fetch('/api/translate/season', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -235,16 +761,17 @@ export function renderDashboard(config: AppConfig): string {
       });
       const data = await res.json();
       if (data.error) {
-        showToast('Erro: ' + data.error);
+        showToast('Falha ao enfileirar: ' + data.error);
       } else {
-        showToast('Enfileirados ' + (data.enqueued?.length ?? 0) + ' episódios de ' + imdbId + ' S' + String(season).padStart(2, '0'));
+        const n = data.enqueued ? data.enqueued.length : 0;
+        showToast(n > 0 ? n + ' episódios adicionados à fila' : 'Todos os episódios dessa temporada já estão prontos');
         refresh();
       }
     }
 
     async function deleteSub(videoId) {
       await fetch('/api/subtitles/' + encodeURIComponent(videoId), { method: 'DELETE' });
-      showToast('Removido do cache: ' + videoId);
+      showToast('Legenda removida');
       refresh();
     }
 
@@ -259,58 +786,116 @@ export function renderDashboard(config: AppConfig): string {
       const timed = subs.filter(s => s.duration_ms != null && s.duration_ms > 0);
       const avgMs = timed.length ? timed.reduce((a, b) => a + b.duration_ms, 0) / timed.length : null;
 
-      document.getElementById('sRunning').textContent = String(running.length);
-      document.getElementById('sQueued').textContent = String(queued.length);
-      document.getElementById('sCached').textContent = String(subs.length);
-      document.getElementById('sAvg').textContent = fmtDuration(avgMs);
+      document.getElementById('mSaved').textContent = String(subs.length);
+      document.getElementById('mQueued').textContent = String(queued.length);
+      document.getElementById('mAvg').textContent = fmtHuman(avgMs);
 
-      const jobsWrap = document.getElementById('jobsWrap');
-      if (!jobs.length) {
-        jobsWrap.innerHTML = '<div class="empty">Nenhum job registrado ainda. Abra um episódio no Stremio ou dispare uma temporada acima.</div>';
+      // Update Hero Stage
+      const statusEl = document.getElementById('stageStatus');
+      const dotEl = document.getElementById('stageDot');
+      const statusText = document.getElementById('stageStatusText');
+      const headline = document.getElementById('stageHeadline');
+      const subtitle = document.getElementById('stageSubtitle');
+      const timerEl = document.getElementById('stageTimer');
+      const railEl = document.getElementById('stageRail');
+
+      if (running.length > 0) {
+        const cur = running[0];
+        const elapsed = cur.started_at ? Math.max(0, now - cur.started_at) : 0;
+        statusEl.className = 'stage-status';
+        dotEl.className = 'status-dot live';
+        statusText.textContent = running.length > 1
+          ? 'Traduzindo ' + running.length + ' episódios em paralelo'
+          : 'Traduzindo agora';
+        headline.textContent = (cur.show_title || cur.video_id) + ' ' + parseEpCode(cur.video_id);
+        subtitle.textContent = queued.length > 0
+          ? 'Mais ' + queued.length + ' episódios aguardando na fila desta temporada.'
+          : 'Traduzindo texto integral do idioma original e salvando no SQLite.';
+        timerEl.textContent = fmtClock(elapsed);
+        railEl.className = 'stage-rail active';
       } else {
-        jobsWrap.innerHTML = '<table><thead><tr><th>Episódio</th><th>Título</th><th>Status</th><th>Duração</th><th>Detalhe</th></tr></thead><tbody>' +
-          jobs.map(j => {
-            const elapsed = j.status === 'running' && j.started_at ? Math.max(0, now - j.started_at) : j.duration_ms;
-            const badge = j.status === 'running'
-              ? '<span class="badge b-running"><span class="pulse"></span>Traduzindo</span>'
-              : j.status === 'queued'
-                ? '<span class="badge b-queued">Na fila</span>'
-                : j.status === 'done'
-                  ? '<span class="badge b-done">Pronto</span>'
-                  : '<span class="badge b-error">Erro</span>';
-            return '<tr>' +
-              '<td class="mono">' + esc(j.video_id) + '</td>' +
-              '<td>' + esc(j.show_title || '—') + '</td>' +
-              '<td>' + badge + '</td>' +
-              '<td class="timer">' + fmtDuration(elapsed) + '</td>' +
-              '<td class="err">' + esc(j.error || '') + '</td>' +
-            '</tr>';
-          }).join('') + '</tbody></table>';
+        statusEl.className = 'stage-status idle';
+        dotEl.className = 'status-dot';
+        statusText.textContent = 'Pronto e ouvindo o Stremio';
+        if (subs.length > 0) {
+          const last = subs[0];
+          headline.textContent = last.show_title || 'Biblioteca pronta';
+          subtitle.textContent = 'Última legenda pronta: ' + parseEpCode(last.video_id, last.season, last.episode) +
+            ' (' + last.cue_count + ' falas' + (last.duration_ms ? ', traduzida em ' + fmtHuman(last.duration_ms) : '') + ').';
+          timerEl.textContent = last.duration_ms ? fmtClock(last.duration_ms) : fmtClock(0);
+        } else {
+          headline.textContent = 'Nenhuma legenda traduzida ainda';
+          subtitle.textContent = 'Dê play em qualquer episódio no Stremio ou busque um título ao lado para traduzir a temporada inteira.';
+          timerEl.textContent = '00:00';
+        }
+        railEl.className = 'stage-rail';
       }
 
-      const subsWrap = document.getElementById('subsWrap');
-      if (!subs.length) {
-        subsWrap.innerHTML = '<div class="empty">Nenhuma legenda salva ainda.</div>';
+      // Render Queue
+      const queueWrap = document.getElementById('queueWrap');
+      document.getElementById('queueCount').textContent = jobs.length ? jobs.length + ' registros' : '';
+      if (!jobs.length) {
+        queueWrap.className = 'empty-msg';
+        queueWrap.textContent = 'Nenhuma tradução na fila. Quando você abrir um episódio no Stremio ou disparar uma temporada, o progresso aparece aqui ao vivo.';
       } else {
-        subsWrap.innerHTML = '<table><thead><tr><th>ID</th><th>Título</th><th>Ep</th><th>Fonte</th><th>Falas</th><th>Sync</th><th>Tempo</th><th>Ações</th></tr></thead><tbody>' +
-          subs.map(s => {
-            const epLabel = s.season != null && s.episode != null
-              ? 'S' + String(s.season).padStart(2, '0') + 'E' + String(s.episode).padStart(2, '0')
-              : 'Filme';
-            return '<tr>' +
-              '<td class="mono">' + esc(s.video_id) + '</td>' +
-              '<td>' + esc(s.show_title || s.imdb_id) + '</td>' +
-              '<td class="mono">' + epLabel + '</td>' +
-              '<td class="mono">' + esc(s.source_lang) + ' (' + esc(s.source_kind) + ')</td>' +
-              '<td class="mono">' + esc(s.cue_count) + '</td>' +
-              '<td class="mono">' + (s.sync_offset >= 0 ? '+' : '') + Number(s.sync_offset).toFixed(2) + 's</td>' +
-              '<td class="timer">' + fmtDuration(s.duration_ms) + '</td>' +
-              '<td class="row">' +
-                '<a class="link" href="/srt/' + encodeURIComponent(s.video_id) + '.srt" target="_blank">baixar .srt</a>' +
-                '<button class="danger" onclick="deleteSub(\\'' + esc(s.video_id) + '\\')">apagar</button>' +
-              '</td>' +
-            '</tr>';
-          }).join('') + '</tbody></table>';
+        queueWrap.className = 'queue-list';
+        queueWrap.innerHTML = jobs.map(j => {
+          const isRunning = j.status === 'running';
+          const elapsed = isRunning && j.started_at ? Math.max(0, now - j.started_at) : j.duration_ms;
+          const label = isRunning ? 'Traduzindo'
+            : j.status === 'queued' ? 'Na fila'
+            : j.status === 'done' ? 'Concluído' : 'Falhou';
+          return '<div class="queue-row">' +
+            '<div>' +
+              '<div class="q-title">' + esc(j.show_title || j.video_id) + ' ' + esc(parseEpCode(j.video_id)) + '</div>' +
+              '<div class="q-sub">' + esc(j.video_id) + '</div>' +
+              (j.error ? '<div class="q-err">' + esc(j.error) + '</div>' : '') +
+            '</div>' +
+            '<span class="pill pill-' + esc(j.status) + '">' + label + '</span>' +
+            '<span class="timecode' + (isRunning ? ' active' : '') + '">' + (isRunning ? fmtClock(elapsed) : fmtHuman(elapsed)) + '</span>' +
+          '</div>';
+        }).join('');
+      }
+
+      // Render Library grouped by Show
+      const libWrap = document.getElementById('libraryWrap');
+      document.getElementById('libraryCount').textContent = subs.length ? subs.length + ' legendas' : '';
+      if (!subs.length) {
+        libWrap.className = 'empty-msg';
+        libWrap.textContent = 'Suas legendas traduzidas ficam salvas aqui no SQLite e aparecem automaticamente no Stremio.';
+      } else {
+        const groups = new Map();
+        for (const s of subs) {
+          const key = s.imdb_id || s.video_id;
+          if (!groups.has(key)) groups.set(key, { title: s.show_title || key, items: [] });
+          groups.get(key).items.push(s);
+        }
+        libWrap.className = '';
+        let html = '';
+        for (const [, g] of groups) {
+          g.items.sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0));
+          html += '<div class="show-group">' +
+            '<div class="show-header">' +
+              '<h4 class="show-name">' + esc(g.title) + '</h4>' +
+              '<span class="show-count">' + g.items.length + (g.items.length === 1 ? ' episódio' : ' episódios') + '</span>' +
+            '</div>' +
+            g.items.map(s => {
+              const ep = parseEpCode(s.video_id, s.season, s.episode);
+              const srcLabel = s.source_kind === 'embedded' ? s.source_lang + ' embutida' : s.source_lang + ' original';
+              const syncLabel = Number(s.sync_offset) !== 0 ? ', ajuste ' + (s.sync_offset > 0 ? '+' : '') + Number(s.sync_offset).toFixed(2) + 's' : '';
+              return '<div class="ep-row">' +
+                '<span class="ep-code">' + esc(ep) + '</span>' +
+                '<span class="ep-info">' + esc(srcLabel) + ', ' + esc(s.cue_count) + ' falas' + esc(syncLabel) + '</span>' +
+                '<span class="timecode">' + fmtHuman(s.duration_ms) + '</span>' +
+                '<div class="ep-actions">' +
+                  '<a href="/srt/' + encodeURIComponent(s.video_id) + '.srt" target="_blank">Baixar .srt</a>' +
+                  '<button class="btn btn-remove" onclick="deleteSub(\\'' + esc(s.video_id) + '\\')">Remover</button>' +
+                '</div>' +
+              '</div>';
+            }).join('') +
+          '</div>';
+        }
+        libWrap.innerHTML = html;
       }
     }
 
@@ -319,13 +904,11 @@ export function renderDashboard(config: AppConfig): string {
         const res = await fetch('/api/status');
         const data = await res.json();
         latestState = data;
-        if (data.serverNow) {
-          clockOffsetMs = data.serverNow - Date.now();
-        }
-        document.getElementById('lastUpdate').textContent = 'atualizado ' + new Date().toLocaleTimeString();
+        if (data.serverNow) clockOffsetMs = data.serverNow - Date.now();
+        document.getElementById('syncClock').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR');
         render();
-      } catch (e) {
-        document.getElementById('lastUpdate').textContent = 'offline';
+      } catch {
+        document.getElementById('syncClock').textContent = 'Sem conexão com o servidor';
       }
     }
 

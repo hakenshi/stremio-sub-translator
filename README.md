@@ -34,7 +34,7 @@ bun run start
 1. Open **Stremio** → **Addons** → **+ Add Addon**.
 2. Paste:
    ```
-   http://127.0.0.1:11479/manifest.json
+   http://localhost:3333/manifest.json
    ```
 3. Click **Install**.
 4. *(Optional)* In **Settings → Player → Subtitles**, set your preferred language to **Portuguese (Brazil)** so Stremio selects it automatically.
@@ -45,7 +45,7 @@ Copy `.env.example` to `.env` (or pass env vars to Docker Compose):
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PORT` | `11479` | HTTP port |
+| `PORT` | `3333` | HTTP port |
 | `TARGET_LANG` | `pt-BR` | Target translation language (e.g. `pt-BR`, `es`, `fr`) |
 | `STREMIO_LANG_CODE` | `pob` | 3-letter language code shown in Stremio (`pob`, `por`, `spa`, etc.) |
 | `STRIP_HONORIFICS` | `true` | Adapt Japanese honorifics (`-san`, `-chan`, `-kun`, etc.) naturally instead of keeping suffixes |

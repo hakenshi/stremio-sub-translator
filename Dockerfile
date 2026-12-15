@@ -19,11 +19,11 @@ COPY tsconfig.json ./
 COPY src ./src
 
 ENV HOST=0.0.0.0
-ENV PORT=11479
-ENV PUBLIC_BASE_URL=http://127.0.0.1:11479
+ENV PORT=3333
+ENV PUBLIC_BASE_URL=http://localhost:3333
 ENV DB_PATH=/data/subtitles.db
 
 VOLUME ["/data"]
-EXPOSE 11479
+EXPOSE 3333
 
 CMD ["bun", "run", "src/index.ts"]

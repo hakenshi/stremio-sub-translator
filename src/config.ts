@@ -33,8 +33,8 @@ const LANG_TO_STREMIO_CODE: Record<string, string> = {
 
 export function loadConfig(): AppConfig {
   const host = process.env.HOST || "0.0.0.0";
-  const port = Number(process.env.PORT || "11479");
-  const publicBaseUrl = (process.env.PUBLIC_BASE_URL || `http://127.0.0.1:${port}`).replace(/\/+$/, "");
+  const port = Number(process.env.PORT || "3333");
+  const publicBaseUrl = (process.env.PUBLIC_BASE_URL || `http://localhost:${port}`).replace(/\/+$/, "");
   const targetLang = process.env.TARGET_LANG || "pt-BR";
   const stremioLangCode =
     process.env.STREMIO_LANG_CODE ||
