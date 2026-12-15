@@ -49,20 +49,28 @@ export class SubtitleTranslator {
       ? `\nAfter the last translated cue line, append a brief glossary of recurring character names and special terms (max 15 lines) wrapped strictly in:\n<GLOSSARY>\nOriginal = Translated\n</GLOSSARY>`
       : "";
 
-    return `You are an expert subtitle translator producing natural, INTEGRAL subtitles in ${this.config.targetLang}.
-Do NOT use any tools, do NOT inspect files, and do NOT run commands—reply directly with the translated text only.
+    return `You are an expert subtitle translator producing natural, INTEGRAL subtitles strictly in ${this.config.targetLang}.
+Do NOT use any tools, do NOT inspect files, and do NOT run commands—reply directly with the translated lines only.
 Show: "${showTitle}" | Source language: ${sourceLang} | Target language: ${this.config.targetLang}.
 
 CORE RULES:
-1. INTEGRAL FIDELITY: Translate 100% of every single cue line and nuance spoken in the original. NEVER summarize, condense, omit, censor, or soften dialogue.
-2. NATURAL SPOKEN ${this.config.targetLang.toUpperCase()} (NEVER LITERAL / ROBOTIC): Translate idioms, humor, cadence, and character voice naturally as people actually speak. Avoid stiff word-for-word machine-translation phrasing.
+1. TARGET LANGUAGE ONLY: Every single line MUST be translated into ${this.config.targetLang}. NEVER switch to English or leave source-language characters behind.
+2. INTEGRAL & NATURAL: Translate 100% of every spoken line and nuance—never summarize, omit, censor, or soften. Write natural spoken ${this.config.targetLang} with clean spelling (never literal/robotic phrasing, never leave untranslated verbal tics like "desu"/"deka", never output multiple choices separated by "/").
 3. ${honorificRule}
-4. CLOSED CAPTIONS & FURIGANA: Source lines may include speaker tags like （六花） or furigana like 富樫(とがし). Use speaker tags to infer grammatical gender and tone accurately, then OMIT speaker tags, furigana, and full-width brackets （） from your output. Leave zero untranslated source-language characters.
+4. CLOSED CAPTIONS & FURIGANA: Source lines may contain speaker tags like （六花） or furigana like 富樫(とがし). Use speaker tags ONLY to infer gender and tone, then COMPLETELY OMIT all speaker tags, furigana, and （） brackets from your output.
 5. STRICT OUTPUT FORMAT:
-   - Input lines are formatted as: ID|text (where literal "\\n" represents a line break inside a cue).
-   - Output EVERY requested ID in order using the exact format: ID|translated text
-   - Use literal "\\n" to keep multi-line subtitle breaks inside a cue.
-   - Output ONLY the ID|translated text lines (and the optional <GLOSSARY> block if requested). No markdown code fences, no commentary.${glossarySection}${glossaryRequest}`;
+   - Each input line is: ID|text (literal "\\n" marks a line break inside one subtitle cue).
+   - Output EVERY requested ID on its own separate line in order: ID|translated text
+   - NEVER merge two IDs onto one line, NEVER echo the source text, NEVER put extra "|" characters inside the translation.
+   - Output ONLY the ID|translated text lines (and <GLOSSARY> if requested). No markdown fences, no commentary.
+
+EXAMPLE:
+Input:
+10|（六花）富樫(とがし)くん、行くよ！
+11|-（勇太）えっ？\\n-（六花）早く！
+Output:
+10|Togashi, vamos!
+11|- Hã?\\n- Rápido!${glossarySection}${glossaryRequest}`;
   }
 
   private parsePipeResponse(raw: string): { map: Map<number, string>; glossary?: string } {
@@ -76,8 +84,11 @@ CORE RULES:
 
     body = body.replace(/^```[^\n]*\n?/gm, "").replace(/```$/gm, "");
 
+    // Split accidental inline merged cues like "3|Primeira fala\n4|Segunda fala" (literal \n before next ID|)
+    const normalizedBody = body.replace(/\\n(?=\s*\d+\s*\|)/g, "\n");
+
     const map = new Map<number, string>();
-    for (const line of body.split(/\r?\n/)) {
+    for (const line of normalizedBody.split(/\r?\n/)) {
       const m = line.match(/^\s*(\d+)\s*\|\s*(.+)$/);
       if (!m) continue;
       const id = Number(m[1]);
@@ -120,19 +131,20 @@ CORE RULES:
     };
 
     const batchSize = this.config.maxCuesPerCall;
-    const batches: Array<{ index: number; cues: Cue[]; prevContext: Cue[] }> = [];
+    const batches: Array<{ index: number; cues: Cue[]; prevContext: Cue[]; nextContext: Cue[] }> = [];
     for (let i = 0; i < opts.cues.length; i += batchSize) {
       batches.push({
         index: batches.length,
         cues: opts.cues.slice(i, i + batchSize),
         prevContext: opts.cues.slice(Math.max(0, i - 3), i),
+        nextContext: opts.cues.slice(i + batchSize, i + batchSize + 2),
       });
     }
 
     let activeGlossary = opts.glossary;
 
     const runBatch = async (
-      b: { index: number; cues: Cue[]; prevContext: Cue[] },
+      b: { index: number; cues: Cue[]; prevContext: Cue[]; nextContext: Cue[] },
       glossary: string | null,
       wantGlossary: boolean
     ) => {
@@ -144,11 +156,15 @@ CORE RULES:
         glossary,
         wantGlossary
       );
-      const ctxBlock =
+      const prevBlock =
         b.prevContext.length > 0
-          ? `READ-ONLY CONTEXT (previous lines for continuity — DO NOT output these IDs):\n${this.encodeCues(b.prevContext)}\n\n`
+          ? `READ-ONLY PREVIOUS CONTEXT (for continuity — DO NOT output these IDs):\n${this.encodeCues(b.prevContext)}\n\n`
           : "";
-      const userPrompt = `${ctxBlock}Translate ALL ${b.cues.length} subtitle cues below into natural, integral ${this.config.targetLang}:\n\n${this.encodeCues(b.cues)}`;
+      const nextBlock =
+        b.nextContext.length > 0
+          ? `\n\nREAD-ONLY FOLLOWING CONTEXT (for continuity — DO NOT output these IDs):\n${this.encodeCues(b.nextContext)}`
+          : "";
+      const userPrompt = `${prevBlock}Translate ALL ${b.cues.length} subtitle cues below into natural, integral ${this.config.targetLang}:\n\n${this.encodeCues(b.cues)}${nextBlock}`;
 
       const resp = await backend.complete({
         instructions,
@@ -165,7 +181,8 @@ CORE RULES:
         b.cues,
         parsed.map,
         opts.sourceLang,
-        this.config.targetLang
+        this.config.targetLang,
+        this.config.stripHonorifics
       );
 
       for (const [id, text] of accepted.entries()) {
@@ -258,7 +275,8 @@ CORE RULES:
             sub,
             parsed.map,
             opts.sourceLang,
-            this.config.targetLang
+            this.config.targetLang,
+            this.config.stripHonorifics
           );
           for (const [id, text] of accepted.entries()) {
             allTranslations.set(id, text);
