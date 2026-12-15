@@ -2,16 +2,25 @@ import { useEffect, useState, type FC } from "hono/jsx/dom";
 import { css, cx } from "hono/jsx/dom/css";
 import { Check, KeyRound, Trash2 } from "lucide";
 import { fmtTs } from "../format";
-import { fieldCls, numCls, pillBtn, pillBtnActive, pillBtnSecondary } from "../styles";
+import {
+  btnBase,
+  btnPrimary,
+  fieldCls,
+  numCls,
+  segItem,
+  segItemActive,
+  segTrack,
+  selectCls,
+} from "../styles";
 import type { BackendKind, PublicConfig, ReasoningLevel } from "../types";
 import { Icon } from "./Icon";
 
 const scrollArea = css`
   flex: 1;
   overflow-y: auto;
-  padding: 8px 40px 56px;
+  padding: 28px 40px 72px;
   @media (max-width: 768px) {
-    padding: 8px 20px 48px;
+    padding: 20px 18px 56px;
   }
 `;
 
@@ -21,43 +30,128 @@ const container = css`
   width: 100%;
 `;
 
-const cardCls = css`
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-  overflow: hidden;
+const sectionBlock = css`
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+`;
+
+const sectionTitle = css`
+  margin: 0 0 18px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
 `;
 
 const rowCls = css`
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-  gap: 18px;
-  padding: 20px;
-  border-bottom: 1px solid rgba(39, 39, 42, 0.8);
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 20px;
+  padding: 16px 0;
+  border-bottom: 1px solid rgba(38, 35, 32, 0.55);
   align-items: start;
   &:last-child {
     border-bottom: 0;
   }
-  @media (max-width: 640px) {
+  @media (max-width: 660px) {
     grid-template-columns: 1fr;
     gap: 10px;
   }
 `;
 
-const chipGroup = css`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+const labelTitle = css`
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
 `;
 
-const toggleLabel = css`
+const labelDesc = css`
+  font-size: 12.5px;
+  color: var(--subtle);
+  margin-top: 3px;
+  line-height: 1.45;
+`;
+
+const switchRow = css`
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 13.5px;
-  color: #e4e4e7;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
   cursor: pointer;
 `;
+
+const switchTrack = css`
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--elevated);
+  border: 1px solid var(--border-hi);
+  flex-shrink: 0;
+  transition: background 140ms ease, border-color 140ms ease;
+`;
+
+const switchTrackOn = css`
+  background: var(--ink);
+  border-color: var(--ink);
+`;
+
+const switchThumb = css`
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--muted);
+  transition: transform 140ms ease, background 140ms ease;
+`;
+
+const switchThumbOn = css`
+  transform: translateX(16px);
+  background: var(--bg);
+`;
+
+const saveBar = css`
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+`;
+
+interface ToggleSwitchProps {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  hint?: string;
+}
+
+const ToggleSwitch: FC<ToggleSwitchProps> = ({ checked, onChange, label, hint }) => (
+  <label class={switchRow} onClick={() => onChange(!checked)}>
+    <div>
+      <div style={{ fontSize: "13.5px", color: "var(--ink-soft)" }}>{label}</div>
+      {hint && <div style={{ fontSize: "12px", color: "var(--subtle)", marginTop: "2px" }}>{hint}</div>}
+    </div>
+    <span
+      role="switch"
+      aria-checked={checked}
+      tabIndex={0}
+      class={cx(switchTrack, checked && switchTrackOn)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onChange(!checked);
+        }
+      }}
+    >
+      <span class={cx(switchThumb, checked && switchThumbOn)} />
+    </span>
+  </label>
+);
 
 interface SettingsViewProps {
   initialConcurrency: number;
@@ -142,7 +236,9 @@ export const SettingsView: FC<SettingsViewProps> = ({
         setApiKeyMasked(cfg.apiKeyMasked || "");
         setBaseUrl(cfg.baseUrl || "");
         setReasoning(cfg.reasoning || "off");
-        setTemperatureStr(cfg.temperature !== null && cfg.temperature !== undefined ? String(cfg.temperature) : "");
+        setTemperatureStr(
+          cfg.temperature !== null && cfg.temperature !== undefined ? String(cfg.temperature) : ""
+        );
 
         setConcurrency(cfg.seasonConcurrency || 4);
         setBatchSize(cfg.maxCuesPerCall || 160);
@@ -156,7 +252,7 @@ export const SettingsView: FC<SettingsViewProps> = ({
           void loadPiModels(cfg.provider);
         }
       } catch {
-        onToast("Erro ao carregar configurações");
+        onToast("Não foi possível carregar as configurações");
       }
     })();
     return () => {
@@ -243,73 +339,83 @@ export const SettingsView: FC<SettingsViewProps> = ({
           setApiKeyMasked(data.settings.apiKeyMasked || "");
           setApiKeyInput("");
         }
-        onToast("Configurações salvas");
+        onToast("Alterações salvas");
         setSavedHint(`Salvo às ${fmtTs(new Date())}`);
         onSaved();
       } else {
-        onToast("Erro ao salvar configurações");
+        onToast("Não foi possível salvar as alterações");
       }
     } catch {
-      onToast("Erro ao salvar configurações");
+      onToast("Não foi possível salvar as alterações");
     }
   };
 
   return (
     <div class={scrollArea}>
       <div class={container}>
-        <div style={{ marginBottom: "22px" }}>
-          <h2 style={{ margin: 0, fontSize: "22px", fontWeight: 600, letterSpacing: "-0.02em" }}>
+        <div>
+          <h1
+            style={{
+              margin: 0,
+              fontSize: "22px",
+              fontWeight: 600,
+              letterSpacing: "-0.025em",
+              lineHeight: 1.2,
+            }}
+          >
             Configurações
-          </h2>
-          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--subtle)" }}>
-            Salvas no SQLite (Drizzle) e aplicadas na hora no worker BullMQ sem reiniciar.
+          </h1>
+          <p style={{ margin: "6px 0 0", fontSize: "13.5px", color: "var(--muted)" }}>
+            As alterações entram em vigor na hora, sem precisar reiniciar.
           </p>
         </div>
 
-        <div class={cardCls}>
-          {/* Backend selector */}
+        {/* Section 1: Engine & Model */}
+        <section class={sectionBlock}>
+          <h2 class={sectionTitle}>Motor e modelo</h2>
+
           <div class={rowCls}>
             <div>
-              <div style={{ fontSize: "14px", fontWeight: 500 }}>Engine de tradução</div>
-              <div style={{ fontSize: "12px", color: "var(--subtle)", marginTop: "4px" }}>
-                Use OpenCode (modelos logados/grátis) ou Pi AI pra conectar qualquer provedor com
-                sua própria API key.
+              <div class={labelTitle}>Provedor de tradução</div>
+              <div class={labelDesc}>
+                OpenCode usa os modelos já autenticados no seu terminal. Pi AI permite conectar sua
+                própria chave ou modelos locais.
               </div>
             </div>
-            <div class={chipGroup}>
-              <button
-                type="button"
-                class={cx(pillBtn, backend === "opencode" ? pillBtnActive : pillBtnSecondary)}
-                onClick={() => handleBackendSwitch("opencode")}
-              >
-                OpenCode
-              </button>
-              <button
-                type="button"
-                class={cx(pillBtn, backend === "pi-ai" ? pillBtnActive : pillBtnSecondary)}
-                onClick={() => handleBackendSwitch("pi-ai")}
-              >
-                Pi AI (Multi-provider)
-              </button>
+            <div>
+              <div class={segTrack}>
+                <button
+                  type="button"
+                  class={cx(segItem, backend === "opencode" && segItemActive)}
+                  onClick={() => handleBackendSwitch("opencode")}
+                >
+                  OpenCode
+                </button>
+                <button
+                  type="button"
+                  class={cx(segItem, backend === "pi-ai" && segItemActive)}
+                  onClick={() => handleBackendSwitch("pi-ai")}
+                >
+                  Pi AI
+                </button>
+              </div>
             </div>
           </div>
 
           {backend === "opencode" ? (
             <div class={rowCls}>
               <div>
-                <div style={{ fontSize: "14px", fontWeight: 500 }}>Modelo do OpenCode</div>
-                <div style={{ fontSize: "12px", color: "var(--subtle)", marginTop: "4px" }}>
-                  Lista detectada do seu OpenCode local.
-                </div>
+                <div class={labelTitle}>Modelo</div>
+                <div class={labelDesc}>Detectado automaticamente do seu OpenCode local.</div>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                 <select
-                  class={fieldCls}
+                  class={cx(fieldCls, selectCls)}
                   value={opencodeFullModel}
                   onChange={(e) => setOpencodeFullModel((e.target as HTMLSelectElement).value)}
                 >
                   {opencodeModels.map((m) => (
-                    <option key={m} value={m} style={{ background: "#111113" }}>
+                    <option key={m} value={m} style={{ background: "#121110" }}>
                       {m}
                       {m.includes("-free") ? " (grátis)" : ""}
                     </option>
@@ -327,38 +433,38 @@ export const SettingsView: FC<SettingsViewProps> = ({
             <>
               <div class={rowCls}>
                 <div>
-                  <div style={{ fontSize: "14px", fontWeight: 500 }}>Provider & Modelo (Pi AI)</div>
-                  <div style={{ fontSize: "12px", color: "var(--subtle)", marginTop: "4px" }}>
-                    Escolha OpenAI, Anthropic, Google, OpenRouter, DeepSeek, Groq ou
-                    openai-compatible (Ollama/LM Studio).
+                  <div class={labelTitle}>Serviço e modelo</div>
+                  <div class={labelDesc}>
+                    OpenAI, Anthropic, Google, OpenRouter, DeepSeek, Groq ou openai-compatible para
+                    Ollama e LM Studio.
                   </div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                   <select
-                    class={fieldCls}
+                    class={cx(fieldCls, selectCls)}
                     value={provider}
                     onChange={(e) => handlePiProviderChange((e.target as HTMLSelectElement).value)}
                   >
                     {piProviders.map((p) => (
-                      <option key={p} value={p} style={{ background: "#111113" }}>
+                      <option key={p} value={p} style={{ background: "#121110" }}>
                         {p}
                       </option>
                     ))}
                   </select>
                   {piModels.length > 0 && (
                     <select
-                      class={fieldCls}
+                      class={cx(fieldCls, selectCls)}
                       value={piModels.includes(model) ? model : ""}
                       onChange={(e) => {
                         const v = (e.target as HTMLSelectElement).value;
                         if (v) setModel(v);
                       }}
                     >
-                      <option value="" style={{ background: "#111113" }}>
-                        Selecionar modelo do catálogo...
+                      <option value="" style={{ background: "#121110" }}>
+                        Escolher modelo do catálogo...
                       </option>
                       {piModels.map((m) => (
-                        <option key={m} value={m} style={{ background: "#111113" }}>
+                        <option key={m} value={m} style={{ background: "#121110" }}>
                           {m}
                         </option>
                       ))}
@@ -367,7 +473,7 @@ export const SettingsView: FC<SettingsViewProps> = ({
                   <input
                     class={fieldCls}
                     value={model}
-                    placeholder="ID do modelo (ex: gpt-4.1-mini, claude-sonnet-4-5...)"
+                    placeholder="ID do modelo (ex: gpt-4.1-mini, claude-sonnet-4-5)"
                     onInput={(e) => setModel((e.target as HTMLInputElement).value)}
                   />
                 </div>
@@ -375,9 +481,9 @@ export const SettingsView: FC<SettingsViewProps> = ({
 
               <div class={rowCls}>
                 <div>
-                  <div style={{ fontSize: "14px", fontWeight: 500 }}>API Key</div>
-                  <div style={{ fontSize: "12px", color: "var(--subtle)", marginTop: "4px" }}>
-                    Salva localmente no SQLite. Opcional para servidores locais (Ollama/LM Studio).
+                  <div class={labelTitle}>Chave de API</div>
+                  <div class={labelDesc}>
+                    Armazenada apenas nesta máquina. Opcional para servidores locais.
                   </div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
@@ -387,7 +493,7 @@ export const SettingsView: FC<SettingsViewProps> = ({
                     value={apiKeyInput}
                     placeholder={
                       hasApiKey
-                        ? `Chave salva (${apiKeyMasked}) — deixe em branco para manter`
+                        ? `Chave ativa (${apiKeyMasked}) — deixe vazio para manter`
                         : "sk-..."
                     }
                     onInput={(e) => setApiKeyInput((e.target as HTMLInputElement).value)}
@@ -408,8 +514,8 @@ export const SettingsView: FC<SettingsViewProps> = ({
                       </span>
                       <button
                         type="button"
-                        class={pillBtn}
-                        style={{ height: "26px", fontSize: "11.5px", color: "var(--err-text)" }}
+                        class={btnBase}
+                        style={{ height: "26px", fontSize: "12px", padding: "0 8px", color: "var(--err-text)" }}
                         onClick={() => void clearSavedKey()}
                       >
                         <Icon icon={Trash2} size={12} />
@@ -422,8 +528,8 @@ export const SettingsView: FC<SettingsViewProps> = ({
 
               <div class={rowCls}>
                 <div>
-                  <div style={{ fontSize: "14px", fontWeight: 500 }}>Base URL (opcional)</div>
-                  <div style={{ fontSize: "12px", color: "var(--subtle)", marginTop: "4px" }}>
+                  <div class={labelTitle}>Endereço base (opcional)</div>
+                  <div class={labelDesc}>
                     Para Ollama (http://127.0.0.1:11434/v1), LM Studio ou proxy compatível.
                   </div>
                 </div>
@@ -433,7 +539,7 @@ export const SettingsView: FC<SettingsViewProps> = ({
                   placeholder={
                     provider === "openai-compatible"
                       ? "http://127.0.0.1:11434/v1"
-                      : "Deixe em branco para usar o endpoint oficial"
+                      : "Deixe em branco para usar o servidor padrão"
                   }
                   onInput={(e) => setBaseUrl((e.target as HTMLInputElement).value)}
                 />
@@ -441,36 +547,34 @@ export const SettingsView: FC<SettingsViewProps> = ({
             </>
           )}
 
-          {/* Reasoning effort */}
           <div class={rowCls}>
             <div>
-              <div style={{ fontSize: "14px", fontWeight: 500 }}>Reasoning / Thinking</div>
-              <div style={{ fontSize: "12px", color: "var(--subtle)", marginTop: "4px" }}>
-                Controla quanto o modelo raciocina antes de traduzir. Desligado ou Mínimo economiza
-                muito token.
+              <div class={labelTitle}>Nível de raciocínio</div>
+              <div class={labelDesc}>
+                Desligado ou Mínimo traduz mais rápido e consome bem menos tokens.
               </div>
             </div>
-            <div class={chipGroup}>
-              {REASONING_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  class={cx(pillBtn, reasoning === opt.id ? pillBtnActive : pillBtnSecondary)}
-                  style={{ height: "32px", fontSize: "12.5px" }}
-                  onClick={() => setReasoning(opt.id)}
-                >
-                  {opt.label}
-                </button>
-              ))}
+            <div>
+              <div class={segTrack} style={{ flexWrap: "wrap" }}>
+                {REASONING_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    class={cx(segItem, reasoning === opt.id && segItemActive)}
+                    onClick={() => setReasoning(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Temperature */}
           <div class={rowCls}>
             <div>
-              <div style={{ fontSize: "14px", fontWeight: 500 }}>Temperatura (opcional)</div>
-              <div style={{ fontSize: "12px", color: "var(--subtle)", marginTop: "4px" }}>
-                Entre 0.0 (mais fiel) e 2.0. Em branco usa o padrão do modelo.
+              <div class={labelTitle}>Temperatura</div>
+              <div class={labelDesc}>
+                Entre 0.0 (mais fiel) e 2.0. Deixe em branco para usar o padrão do modelo.
               </div>
             </div>
             <input
@@ -479,125 +583,118 @@ export const SettingsView: FC<SettingsViewProps> = ({
               min="0"
               max="2"
               class={cx(fieldCls, numCls)}
-              style={{ maxWidth: "160px" }}
+              style={{ maxWidth: "150px" }}
               value={temperatureStr}
               placeholder="Padrão"
               onInput={(e) => setTemperatureStr((e.target as HTMLInputElement).value)}
             />
           </div>
+        </section>
 
-          {/* Concurrency */}
+        {/* Section 2: Performance & Language */}
+        <section class={sectionBlock}>
+          <h2 class={sectionTitle}>Desempenho e idioma</h2>
+
           <div class={rowCls}>
             <div>
-              <div style={{ fontSize: "14px", fontWeight: 500 }}>Traduções simultâneas</div>
-              <div style={{ fontSize: "12px", color: "var(--subtle)", marginTop: "4px" }}>
-                Concorrência ao vivo do worker BullMQ.
-              </div>
+              <div class={labelTitle}>Episódios simultâneos</div>
+              <div class={labelDesc}>Quantos episódios traduzir ao mesmo tempo na fila.</div>
             </div>
-            <div class={chipGroup}>
-              {CONCURRENCY_OPTIONS.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  class={cx(pillBtn, numCls, concurrency === n ? pillBtnActive : pillBtnSecondary)}
-                  style={{ minWidth: "40px", padding: "0 10px" }}
-                  onClick={() => setConcurrency(n)}
-                >
-                  {n}
-                </button>
-              ))}
+            <div>
+              <div class={segTrack} style={{ flexWrap: "wrap" }}>
+                {CONCURRENCY_OPTIONS.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    class={cx(segItem, numCls, concurrency === n && segItemActive)}
+                    style={{ minWidth: "36px" }}
+                    onClick={() => setConcurrency(n)}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Batch size */}
           <div class={rowCls}>
             <div>
-              <div style={{ fontSize: "14px", fontWeight: 500 }}>Falas por lote</div>
-              <div style={{ fontSize: "12px", color: "var(--subtle)", marginTop: "4px" }}>
-                Quantas falas enviar por chamada ao modelo (160–250 funciona bem).
-              </div>
+              <div class={labelTitle}>Falas por lote</div>
+              <div class={labelDesc}>Quantidade de falas por requisição (160 a 250 é o ideal).</div>
             </div>
-            <div class={chipGroup}>
-              {BATCH_OPTIONS.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  class={cx(pillBtn, numCls, batchSize === n ? pillBtnActive : pillBtnSecondary)}
-                  style={{ minWidth: "44px", padding: "0 10px" }}
-                  onClick={() => setBatchSize(n)}
-                >
-                  {n}
-                </button>
-              ))}
+            <div>
+              <div class={segTrack} style={{ flexWrap: "wrap" }}>
+                {BATCH_OPTIONS.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    class={cx(segItem, numCls, batchSize === n && segItemActive)}
+                    style={{ minWidth: "42px" }}
+                    onClick={() => setBatchSize(n)}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Target language */}
           <div class={rowCls}>
             <div>
-              <div style={{ fontSize: "14px", fontWeight: 500 }}>Idioma das legendas</div>
-              <div style={{ fontSize: "12px", color: "var(--subtle)", marginTop: "4px" }}>
-                Idioma final servido ao Stremio.
-              </div>
+              <div class={labelTitle}>Idioma final</div>
+              <div class={labelDesc}>Idioma em que as legendas são geradas e exibidas no Stremio.</div>
             </div>
             <select
-              class={fieldCls}
+              class={cx(fieldCls, selectCls)}
+              style={{ maxWidth: "280px" }}
               value={targetLang}
               onChange={(e) => setTargetLang((e.target as HTMLSelectElement).value)}
             >
-              <option value="pt-BR" style={{ background: "#111113" }}>Português (Brasil)</option>
-              <option value="pt-PT" style={{ background: "#111113" }}>Português (Portugal)</option>
-              <option value="es" style={{ background: "#111113" }}>Espanhol</option>
-              <option value="en" style={{ background: "#111113" }}>Inglês</option>
-              <option value="fr" style={{ background: "#111113" }}>Francês</option>
+              <option value="pt-BR" style={{ background: "#121110" }}>Português (Brasil)</option>
+              <option value="pt-PT" style={{ background: "#121110" }}>Português (Portugal)</option>
+              <option value="es" style={{ background: "#121110" }}>Espanhol</option>
+              <option value="en" style={{ background: "#121110" }}>Inglês</option>
+              <option value="fr" style={{ background: "#121110" }}>Francês</option>
             </select>
           </div>
+        </section>
 
-          {/* Behavior */}
+        {/* Section 3: Stremio Integration */}
+        <section class={sectionBlock}>
+          <h2 class={sectionTitle}>Stremio e adaptação</h2>
+
           <div class={rowCls}>
             <div>
-              <div style={{ fontSize: "14px", fontWeight: 500 }}>Comportamento</div>
-              <div style={{ fontSize: "12px", color: "var(--subtle)", marginTop: "4px" }}>
-                Adaptação e disparo automático.
-              </div>
+              <div class={labelTitle}>Preferências de tradução</div>
+              <div class={labelDesc}>Controle de adaptação e disparo automático ao assistir.</div>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              <label class={toggleLabel}>
-                <input
-                  type="checkbox"
-                  style={{ width: "16px", height: "16px", accentColor: "#e4e4e7" }}
-                  checked={stripHonorifics}
-                  onChange={(e) => setStripHonorifics((e.target as HTMLInputElement).checked)}
-                />
-                Remover honoríficos japoneses (-san, -chan, -kun, -senpai)
-              </label>
-              <label class={toggleLabel}>
-                <input
-                  type="checkbox"
-                  style={{ width: "16px", height: "16px", accentColor: "#e4e4e7" }}
-                  checked={autoOnPlay}
-                  onChange={(e) => setAutoOnPlay((e.target as HTMLInputElement).checked)}
-                />
-                Traduzir automaticamente ao dar play no Stremio
-              </label>
-              <label class={toggleLabel}>
-                <input
-                  type="checkbox"
-                  style={{ width: "16px", height: "16px", accentColor: "#e4e4e7" }}
-                  checked={prefetchSeason}
-                  onChange={(e) => setPrefetchSeason((e.target as HTMLInputElement).checked)}
-                />
-                Quando automático estiver ligado, pré-traduzir o resto da temporada
-              </label>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+              <ToggleSwitch
+                checked={stripHonorifics}
+                onChange={setStripHonorifics}
+                label="Adaptar honoríficos japoneses"
+                hint="Converte -san, -chan, -kun e -senpai para português natural"
+              />
+              <ToggleSwitch
+                checked={autoOnPlay}
+                onChange={setAutoOnPlay}
+                label="Traduzir ao dar play no Stremio"
+                hint="Inicia a tradução automaticamente se o episódio ainda não estiver pronto"
+              />
+              <ToggleSwitch
+                checked={prefetchSeason}
+                onChange={setPrefetchSeason}
+                label="Pré-traduzir o resto da temporada"
+                hint="Quando o modo automático estiver ativo, enfileira os próximos episódios"
+              />
             </div>
           </div>
 
-          {/* Stremio local URL */}
           <div class={rowCls}>
             <div>
-              <div style={{ fontSize: "14px", fontWeight: 500 }}>Servidor local do Stremio</div>
-              <div style={{ fontSize: "12px", color: "var(--subtle)", marginTop: "4px" }}>
-                Fallback via Torrentio quando o OpenSubtitles não tem a legenda.
+              <div class={labelTitle}>Servidor local do Stremio</div>
+              <div class={labelDesc}>
+                Usado para extrair legendas embutidas quando o OpenSubtitles não tem o arquivo.
               </div>
             </div>
             <input
@@ -607,23 +704,19 @@ export const SettingsView: FC<SettingsViewProps> = ({
               onInput={(e) => setStremioUrl((e.target as HTMLInputElement).value)}
             />
           </div>
+        </section>
 
-          {/* Save */}
-          <div class={rowCls} style={{ alignItems: "center" }}>
-            <div />
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <button
-                type="button"
-                class={cx(pillBtn, pillBtnActive)}
-                style={{ height: "36px", padding: "0 20px", fontWeight: 600 }}
-                onClick={() => void handleSave()}
-              >
-                <Icon icon={Check} size={14} strokeWidth={2.4} />
-                Salvar alterações
-              </button>
-              {savedHint && <span style={{ fontSize: "12px", color: "var(--subtle)" }}>{savedHint}</span>}
-            </div>
-          </div>
+        <div class={saveBar}>
+          <button
+            type="button"
+            class={cx(btnBase, btnPrimary)}
+            style={{ height: "38px", padding: "0 20px" }}
+            onClick={() => void handleSave()}
+          >
+            <Icon icon={Check} size={14} strokeWidth={2.5} />
+            Salvar alterações
+          </button>
+          {savedHint && <span class={numCls} style={{ fontSize: "12.5px", color: "var(--subtle)" }}>{savedHint}</span>}
         </div>
       </div>
     </div>

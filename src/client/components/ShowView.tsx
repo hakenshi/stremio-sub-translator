@@ -6,9 +6,11 @@ import {
   Captions,
   ChevronDown,
   ChevronUp,
+  Copy,
   Download,
   ExternalLink,
   Play,
+  RefreshCw,
   RotateCcw,
   Search,
   Terminal,
@@ -24,19 +26,23 @@ import {
   parseEpCode,
   parseJsonArr,
   parseSrtPreview,
+  posterUrl,
   type PreviewCue,
 } from "../format";
 import {
+  btnBase,
+  btnDanger,
+  btnPrimary,
+  btnSecondary,
   dotCls,
   dotDone,
   dotErr,
   dotRunning,
   iconBtn,
   numCls,
-  pillBtn,
-  pillBtnActive,
-  pillBtnDanger,
-  pillBtnSecondary,
+  segItem,
+  segItemActive,
+  segTrack,
 } from "../styles";
 import type { LogEntry, MergedEpisode, RequestLog, ShowGroup } from "../types";
 import { Icon } from "./Icon";
@@ -69,7 +75,8 @@ const heroCls = css`
   position: relative;
   flex-shrink: 0;
   overflow: hidden;
-  border-bottom: 1px solid rgba(39, 39, 42, 0.85);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-deep);
 `;
 
 const heroImg = css`
@@ -78,12 +85,13 @@ const heroImg = css`
   right: 0;
   top: 0;
   height: 100%;
-  width: 68%;
+  width: 66%;
   object-fit: cover;
-  object-position: center;
-  opacity: 0.35;
+  object-position: center 22%;
+  opacity: 0.34;
   @media (max-width: 768px) {
     width: 100%;
+    opacity: 0.24;
   }
 `;
 
@@ -91,21 +99,32 @@ const heroScrimH = css`
   pointer-events: none;
   position: absolute;
   inset: 0;
-  background: linear-gradient(to right, #09090b 0%, rgba(9, 9, 11, 0.78) 48%, rgba(9, 9, 11, 0.2) 100%);
+  background: linear-gradient(
+    to right,
+    #070606 0%,
+    rgba(7, 6, 6, 0.92) 38%,
+    rgba(7, 6, 6, 0.56) 68%,
+    rgba(7, 6, 6, 0.22) 100%
+  );
 `;
 
 const heroScrimV = css`
   pointer-events: none;
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, #09090b 0%, transparent 65%, rgba(9, 9, 11, 0.35) 100%);
+  background: linear-gradient(
+    to top,
+    #0b0a09 0%,
+    rgba(11, 10, 9, 0.1) 55%,
+    rgba(7, 6, 6, 0.38) 100%
+  );
 `;
 
 const heroInner = css`
   position: relative;
-  padding: 20px 44px 28px;
+  padding: 18px 36px 24px;
   @media (max-width: 768px) {
-    padding: 16px 20px 24px;
+    padding: 14px 18px 20px;
   }
 `;
 
@@ -117,11 +136,38 @@ const backBtn = css`
   background: transparent;
   color: var(--muted);
   font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
-  padding: 0;
-  margin-bottom: 18px;
+  padding: 4px 0;
+  margin-bottom: 14px;
+  transition: color 120ms ease;
   &:hover {
     color: var(--ink);
+  }
+`;
+
+const heroRow = css`
+  display: flex;
+  align-items: flex-end;
+  gap: 22px;
+  @media (max-width: 640px) {
+    align-items: flex-start;
+    gap: 14px;
+  }
+`;
+
+const heroPoster = css`
+  width: 82px;
+  height: 123px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--surface);
+  border: 1px solid var(--border-hi);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+  flex-shrink: 0;
+  @media (max-width: 640px) {
+    width: 64px;
+    height: 96px;
   }
 `;
 
@@ -129,7 +175,7 @@ const splitGrid = css`
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 460px minmax(0, 1fr);
+  grid-template-columns: 376px minmax(0, 1fr);
   @media (max-width: 1024px) {
     grid-template-columns: 1fr;
     overflow-y: auto;
@@ -138,25 +184,27 @@ const splitGrid = css`
 
 const leftCol = css`
   overflow-y: auto;
-  padding: 20px 36px;
-  border-right: 1px solid rgba(39, 39, 42, 0.85);
+  padding: 16px 18px 28px 24px;
+  border-right: 1px solid var(--border);
+  background: var(--bg);
   @media (max-width: 1024px) {
     border-right: 0;
-    border-bottom: 1px solid rgba(39, 39, 42, 0.85);
-    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    padding: 14px 18px;
   }
 `;
 
 const epItem = css`
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 8px;
-  border-radius: 12px;
+  gap: 12px;
+  padding: 8px 10px 8px 12px;
+  border-radius: 9px;
   cursor: pointer;
   transition: background 110ms ease;
   &:hover {
-    background: rgba(24, 24, 27, 0.65);
+    background: var(--surface);
   }
   &:hover .ep-play-mask {
     opacity: 1;
@@ -165,16 +213,25 @@ const epItem = css`
 
 const epItemSelected = css`
   background: var(--elevated);
-  box-shadow: inset 0 0 0 1px rgba(63, 63, 70, 0.85);
+  &::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 10px;
+    bottom: 10px;
+    width: 2.5px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
 `;
 
 const thumbBox = css`
   position: relative;
-  width: 108px;
-  height: 61px;
-  border-radius: 8px;
+  width: 96px;
+  height: 54px;
+  border-radius: 6px;
   overflow: hidden;
-  background: var(--elevated);
+  background: var(--surface);
   border: 1px solid var(--border);
   flex-shrink: 0;
 `;
@@ -183,18 +240,18 @@ const thumbCode = css`
   position: absolute;
   bottom: 4px;
   left: 4px;
-  padding: 1px 6px;
+  padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.78);
+  background: rgba(7, 6, 6, 0.84);
   font-size: 10.5px;
-  font-weight: 500;
-  color: #e4e4e7;
+  font-weight: 600;
+  color: var(--ink);
 `;
 
 const thumbPlayMask = css`
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.48);
+  background: rgba(7, 6, 6, 0.56);
   opacity: 0;
   transition: opacity 120ms ease;
   display: grid;
@@ -206,6 +263,7 @@ const rightCol = css`
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+  background: var(--bg);
 `;
 
 const rightHeader = css`
@@ -214,11 +272,12 @@ const rightHeader = css`
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 36px;
-  border-bottom: 1px solid rgba(39, 39, 42, 0.85);
+  padding: 0 32px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
   flex-shrink: 0;
   @media (max-width: 768px) {
-    padding: 0 20px;
+    padding: 0 18px;
   }
 `;
 
@@ -227,13 +286,14 @@ const tabBtn = css`
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 14px 0;
+  padding: 14px 2px;
   border: 0;
   background: transparent;
-  color: var(--subtle);
+  color: var(--muted);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+  transition: color 110ms ease;
   &:hover {
     color: var(--ink);
   }
@@ -248,7 +308,7 @@ const tabBtnActive = css`
     right: 0;
     bottom: -1px;
     height: 2px;
-    background: var(--ink);
+    background: var(--accent);
   }
 `;
 
@@ -257,59 +317,83 @@ const rightPane = css`
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 20px 36px 24px;
+  padding: 20px 32px 32px;
   overflow-y: auto;
   @media (max-width: 768px) {
-    padding: 16px 20px;
+    padding: 16px 18px 24px;
   }
 `;
 
 const cueRow = css`
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 16px;
-  padding: 10px 0;
-  border-bottom: 1px solid #18181b;
-  font-size: 13.5px;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 18px;
+  padding: 11px 0;
+  border-bottom: 1px solid rgba(38, 35, 32, 0.72);
+  font-size: 14.5px;
+  line-height: 1.62;
+  &:last-child {
+    border-bottom: 0;
+  }
+`;
+
+const logRow = css`
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 14px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(38, 35, 32, 0.5);
+  font-size: 12.5px;
   line-height: 1.55;
+  &:last-child {
+    border-bottom: 0;
+  }
 `;
 
 const searchMini = css`
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
-  padding: 0 12px;
+  height: 34px;
+  padding: 0 11px;
   border-radius: 8px;
-  background: var(--elevated);
+  background: var(--surface);
   border: 1px solid var(--border);
   width: 280px;
   max-width: 100%;
-`;
-
-const metricRow4 = css`
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border);
-  @media (max-width: 640px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  transition: border-color 120ms ease;
+  &:focus-within {
+    border-color: var(--accent);
   }
 `;
 
+const metricStrip = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  padding-bottom: 16px;
+`;
+
+const swatch = css`
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+`;
+
 const preBox = css`
-  margin: 8px 0 0;
-  padding: 12px;
+  margin: 10px 0 0;
+  padding: 14px 16px;
   border-radius: 8px;
-  background: #050507;
-  border-left: 2px solid #52525b;
-  color: #d4d4d8;
-  font-size: 12px;
-  line-height: 1.6;
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
-  max-height: 240px;
+  max-height: 280px;
   overflow-y: auto;
 `;
 
@@ -323,9 +407,11 @@ interface ShowViewProps {
   onChangeSubTab: (tab: EpisodeTab) => void;
   onCancelJob: (videoId: string) => void;
   onRetryJob: (videoId: string) => void;
+  onRetranslateEpisode: (videoId: string, mediaType: string) => void;
   onRetryShowErrors: (videoIds: string[]) => void;
   onCancelShowActive: (videoIds: string[]) => void;
   onDeleteSubtitle: (videoId: string) => void;
+  onToast: (message: string) => void;
 }
 
 const STATUS_LABEL: Record<MergedEpisode["status"], string> = {
@@ -351,14 +437,17 @@ export const ShowView: FC<ShowViewProps> = ({
   onChangeSubTab,
   onCancelJob,
   onRetryJob,
+  onRetranslateEpisode,
   onRetryShowErrors,
   onCancelShowActive,
   onDeleteSubtitle,
+  onToast,
 }) => {
   const [meta, setMeta] = useState<CinemetaDetail | null>(null);
   const [openReasons, setOpenReasons] = useState<Record<string, boolean>>({});
   const [seasonFilter, setSeasonFilter] = useState<number | "all">("all");
   const [cueFilter, setCueFilter] = useState("");
+  const [rawSrt, setRawSrt] = useState("");
   const [cues, setCues] = useState<PreviewCue[]>([]);
   const [cuesLoading, setCuesLoading] = useState(false);
 
@@ -428,6 +517,7 @@ export const ShowView: FC<ShowViewProps> = ({
   useEffect(() => {
     if (!ep?.subtitle) {
       setCues([]);
+      setRawSrt("");
       return;
     }
     let cancelled = false;
@@ -438,9 +528,15 @@ export const ShowView: FC<ShowViewProps> = ({
         const res = await fetch(`/srt/${encodeURIComponent(ep.videoId)}.srt`);
         if (!res.ok || cancelled) return;
         const text = await res.text();
-        if (!cancelled) setCues(parseSrtPreview(text));
+        if (!cancelled) {
+          setRawSrt(text);
+          setCues(parseSrtPreview(text));
+        }
       } catch {
-        if (!cancelled) setCues([]);
+        if (!cancelled) {
+          setRawSrt("");
+          setCues([]);
+        }
       } finally {
         if (!cancelled) setCuesLoading(false);
       }
@@ -487,6 +583,9 @@ export const ShowView: FC<ShowViewProps> = ({
   const epCode = ep ? parseEpCode(ep.videoId, ep.season, ep.episode) : "";
   const epTitle = ep ? epMetaById.get(ep.videoId)?.title : undefined;
 
+  const totalEps = show.episodes.length;
+  const showPct = totalEps > 0 ? Math.round((show.doneCount / totalEps) * 100) : 0;
+
   const statusDot = (st: MergedEpisode["status"]) =>
     cx(
       dotCls,
@@ -494,6 +593,12 @@ export const ShowView: FC<ShowViewProps> = ({
       (st === "running" || st === "queued") && dotRunning,
       st === "error" && dotErr
     );
+
+  const copySrt = () => {
+    if (!rawSrt) return;
+    void navigator.clipboard?.writeText(rawSrt);
+    onToast("Legenda .srt copiada");
+  };
 
   return (
     <div class={rootWrap}>
@@ -515,90 +620,132 @@ export const ShowView: FC<ShowViewProps> = ({
             Biblioteca
           </button>
 
-          <div style={{ maxWidth: "680px" }}>
-            <h2
-              style={{
-                margin: 0,
-                fontSize: "30px",
-                fontWeight: 600,
-                letterSpacing: "-0.025em",
-                lineHeight: 1.15,
+          <div class={heroRow}>
+            <img
+              class={heroPoster}
+              src={posterUrl(show.imdbId)}
+              alt=""
+              onError={(e: Event) => {
+                (e.currentTarget as HTMLImageElement).style.display = "none";
               }}
-            >
-              {show.title}
-            </h2>
+            />
 
-            <div
-              class={numCls}
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "16px",
-                fontSize: "13px",
-                color: "var(--muted)",
-                marginTop: "10px",
-              }}
-            >
-              {meta?.year && <span style={{ color: "#d4d4d8" }}>{meta.year}</span>}
-              <span>
-                <strong style={{ color: "var(--ink)", fontWeight: 500 }}>{show.doneCount}</strong>/
-                {show.episodes.length} traduzidos
-              </span>
-              {show.avgMs != null && <span>média {fmtHuman(show.avgMs)}/ep</span>}
-              {showTokens.total > 0 && <span>{fmtTok(showTokens.total)} tokens</span>}
-            </div>
-
-            {meta?.description && (
-              <p
+            <div style={{ flex: 1, minWidth: 0, maxWidth: "720px" }}>
+              <h1
                 style={{
-                  margin: "12px 0 0",
-                  fontSize: "13.5px",
-                  color: "var(--muted)",
-                  lineHeight: 1.55,
-                  maxWidth: "62ch",
-                  display: "-webkit-box",
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: "vertical",
-                  overflow: "hidden",
+                  margin: 0,
+                  fontSize: "28px",
+                  fontWeight: 600,
+                  letterSpacing: "-0.028em",
+                  lineHeight: 1.15,
+                  color: "var(--ink)",
                 }}
               >
-                {meta.description}
-              </p>
-            )}
+                {show.title}
+              </h1>
 
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginTop: "20px" }}>
-              <a
-                class={cx(pillBtn, pillBtnActive)}
-                style={{ height: "36px", padding: "0 20px", fontWeight: 600 }}
-                href={showStremioUrl}
+              <div
+                class={numCls}
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: "16px",
+                  fontSize: "13px",
+                  color: "var(--muted)",
+                  marginTop: "9px",
+                }}
               >
-                <Icon icon={Play} size={13} strokeWidth={2.5} />
-                Abrir no Stremio
-              </a>
+                {meta?.year && <span style={{ color: "var(--ink-soft)" }}>{meta.year}</span>}
+                {meta?.genres && meta.genres.length > 0 && (
+                  <span>{meta.genres.slice(0, 2).join(", ")}</span>
+                )}
+                <span>
+                  <strong style={{ color: "var(--ink)", fontWeight: 500 }}>{show.doneCount}</strong> de{" "}
+                  {totalEps} {totalEps === 1 ? "episódio pronto" : "episódios prontos"}
+                </span>
+                {show.avgMs != null && <span>Média {fmtHuman(show.avgMs)}/ep</span>}
+                {showTokens.total > 0 && <span>{fmtTok(showTokens.total)} tokens</span>}
+              </div>
 
-              {errorIds.length > 0 && (
-                <button
-                  type="button"
-                  class={cx(pillBtn, pillBtnSecondary)}
-                  style={{ height: "36px" }}
-                  onClick={() => onRetryShowErrors(errorIds)}
+              {meta?.description && (
+                <p
+                  style={{
+                    margin: "10px 0 0",
+                    fontSize: "13.5px",
+                    color: "var(--muted)",
+                    lineHeight: 1.55,
+                    maxWidth: "66ch",
+                    display: "-webkit-box",
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: "vertical",
+                    overflow: "hidden",
+                  }}
                 >
-                  <Icon icon={RotateCcw} size={13} />
-                  Refazer erros ({errorIds.length})
-                </button>
+                  {meta.description}
+                </p>
               )}
 
-              {activeIds.length > 0 && (
-                <button
-                  type="button"
-                  class={cx(pillBtn, pillBtnDanger)}
-                  style={{ height: "36px" }}
-                  onClick={() => onCancelShowActive(activeIds)}
-                >
-                  <Icon icon={X} size={13} />
-                  Cancelar ativos
-                </button>
-              )}
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: "10px",
+                  marginTop: "16px",
+                }}
+              >
+                <a class={cx(btnBase, btnPrimary)} style={{ height: "36px", padding: "0 18px" }} href={showStremioUrl}>
+                  <Icon icon={Play} size={13} strokeWidth={2.5} />
+                  Assistir no Stremio
+                </a>
+
+                {errorIds.length > 0 && (
+                  <button
+                    type="button"
+                    class={cx(btnBase, btnSecondary)}
+                    style={{ height: "36px" }}
+                    onClick={() => onRetryShowErrors(errorIds)}
+                  >
+                    <Icon icon={RotateCcw} size={13} />
+                    Refazer erros ({errorIds.length})
+                  </button>
+                )}
+
+                {activeIds.length > 0 && (
+                  <button
+                    type="button"
+                    class={cx(btnBase, btnDanger)}
+                    style={{ height: "36px" }}
+                    onClick={() => onCancelShowActive(activeIds)}
+                  >
+                    <Icon icon={X} size={13} />
+                    Cancelar ativos
+                  </button>
+                )}
+
+                {totalEps > 1 && (
+                  <div
+                    style={{
+                      width: "120px",
+                      height: "3px",
+                      borderRadius: "999px",
+                      background: "var(--border)",
+                      overflow: "hidden",
+                      marginLeft: "6px",
+                    }}
+                    title={`${showPct}% concluído`}
+                  >
+                    <div
+                      style={{
+                        width: `${showPct}%`,
+                        height: "100%",
+                        background: showPct === 100 ? "var(--ok)" : "var(--accent)",
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -607,30 +754,30 @@ export const ShowView: FC<ShowViewProps> = ({
       <div class={splitGrid}>
         <div class={leftCol}>
           {seasons.length > 1 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "16px" }}>
-              <button
-                type="button"
-                class={cx(pillBtn, seasonFilter === "all" && pillBtnActive)}
-                style={{ height: "28px", fontSize: "12px", padding: "0 12px" }}
-                onClick={() => setSeasonFilter("all")}
-              >
-                Todas ({show.episodes.length})
-              </button>
-              {seasons.map((s) => (
+            <div style={{ marginBottom: "14px" }}>
+              <div class={segTrack} style={{ flexWrap: "wrap" }}>
                 <button
-                  key={s}
                   type="button"
-                  class={cx(pillBtn, seasonFilter === s && pillBtnActive)}
-                  style={{ height: "28px", fontSize: "12px", padding: "0 12px" }}
-                  onClick={() => setSeasonFilter(s)}
+                  class={cx(segItem, seasonFilter === "all" && segItemActive)}
+                  onClick={() => setSeasonFilter("all")}
                 >
-                  Temporada {s}
+                  Todas ({show.episodes.length})
                 </button>
-              ))}
+                {seasons.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    class={cx(segItem, seasonFilter === s && segItemActive)}
+                    onClick={() => setSeasonFilter(s)}
+                  >
+                    T{s}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             {visibleEpisodes.map((item) => {
               const isSel = item.videoId === ep?.videoId;
               const info = epMetaById.get(item.videoId);
@@ -671,8 +818,8 @@ export const ShowView: FC<ShowViewProps> = ({
                       >
                         <span
                           style={{
-                            width: "28px",
-                            height: "28px",
+                            width: "26px",
+                            height: "26px",
                             borderRadius: "999px",
                             background: "var(--ink)",
                             color: "var(--bg)",
@@ -680,7 +827,7 @@ export const ShowView: FC<ShowViewProps> = ({
                             placeItems: "center",
                           }}
                         >
-                          <Icon icon={Play} size={12} strokeWidth={2.5} />
+                          <Icon icon={Play} size={11} strokeWidth={2.5} />
                         </span>
                       </a>
                     )}
@@ -690,7 +837,8 @@ export const ShowView: FC<ShowViewProps> = ({
                     <div
                       style={{
                         fontSize: "13.5px",
-                        fontWeight: 500,
+                        fontWeight: isSel ? 600 : 500,
+                        color: isSel ? "var(--ink)" : "var(--ink-soft)",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
@@ -703,10 +851,10 @@ export const ShowView: FC<ShowViewProps> = ({
                       style={{
                         display: "flex",
                         alignItems: "center",
-                        gap: "8px",
+                        gap: "7px",
                         marginTop: "4px",
                         fontSize: "12px",
-                        color: item.status === "error" ? "var(--err-text)" : "var(--muted)",
+                        color: item.status === "error" ? "var(--err-text)" : "var(--subtle)",
                       }}
                     >
                       <span class={statusDot(item.status)} />
@@ -717,13 +865,25 @@ export const ShowView: FC<ShowViewProps> = ({
                           whiteSpace: "nowrap",
                         }}
                       >
-                        {item.status === "error" && item.job?.error
-                          ? item.job.error
-                          : item.subtitle
-                            ? `${item.subtitle.cue_count} falas · ${fmtHuman(item.durationMs)}`
-                            : item.status === "running" && item.job?.started_at
-                              ? `Traduzindo · ${fmtClock(Math.max(0, now - item.job.started_at))}`
-                              : STATUS_LABEL[item.status]}
+                        {item.status === "error" && item.job?.error ? (
+                          item.job.error
+                        ) : item.subtitle ? (
+                          <>
+                            <span>{item.subtitle.cue_count} falas</span>
+                            <span style={{ marginLeft: "10px", color: "var(--subtle)" }}>
+                              {fmtHuman(item.durationMs)}
+                            </span>
+                          </>
+                        ) : item.status === "running" && item.job?.started_at ? (
+                          <>
+                            <span>Traduzindo</span>
+                            <span style={{ marginLeft: "10px", color: "var(--accent)" }}>
+                              {fmtClock(Math.max(0, now - item.job.started_at))}
+                            </span>
+                          </>
+                        ) : (
+                          STATUS_LABEL[item.status]
+                        )}
                       </span>
                     </div>
                   </div>
@@ -732,7 +892,7 @@ export const ShowView: FC<ShowViewProps> = ({
                     {(item.status === "error" || item.status === "cancelled") && (
                       <button
                         type="button"
-                        title="Refazer"
+                        title="Refazer tradução"
                         class={iconBtn}
                         onClick={() => onRetryJob(item.videoId)}
                       >
@@ -761,18 +921,26 @@ export const ShowView: FC<ShowViewProps> = ({
           <div class={rightCol}>
             <div class={rightHeader}>
               <div style={{ display: "flex", alignItems: "center", gap: "24px", minWidth: 0 }}>
-                <div style={{ padding: "12px 0", minWidth: 0 }}>
-                  <span class={numCls} style={{ fontSize: "13.5px", fontWeight: 600 }}>
+                <div
+                  style={{
+                    padding: "12px 0",
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  <span class={numCls} style={{ fontSize: "13.5px", fontWeight: 600, color: "var(--ink)" }}>
                     {epCode}
                   </span>
                   {epTitle && (
-                    <span style={{ fontSize: "13px", color: "var(--subtle)", marginLeft: "8px" }}>
+                    <span style={{ fontSize: "13px", color: "var(--muted)", marginLeft: "10px" }}>
                       {epTitle}
                     </span>
                   )}
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "20px", flexShrink: 0 }}>
                   <button
                     type="button"
                     class={cx(tabBtn, activeSubTab === "subtitle" && tabBtnActive)}
@@ -800,17 +968,33 @@ export const ShowView: FC<ShowViewProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: "6px", padding: "8px 0" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "4px", padding: "8px 0" }}>
                 {sub && (
                   <>
                     <a
-                      class={cx(pillBtn, pillBtnSecondary)}
-                      style={{ height: "30px", fontSize: "12px", padding: "0 12px" }}
+                      class={cx(btnBase, btnSecondary)}
+                      style={{ height: "30px", fontSize: "12.5px", padding: "0 11px" }}
                       href={epStremioUrl}
                     >
                       <Icon icon={ExternalLink} size={12} />
                       Assistir
                     </a>
+                    <button
+                      type="button"
+                      class={iconBtn}
+                      onClick={() => onRetranslateEpisode(ep.videoId, ep.mediaType)}
+                      title="Re-traduzir este episódio"
+                    >
+                      <Icon icon={RefreshCw} size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      class={iconBtn}
+                      onClick={copySrt}
+                      title="Copiar conteúdo .srt"
+                    >
+                      <Icon icon={Copy} size={14} />
+                    </button>
                     <a
                       class={iconBtn}
                       href={`/srt/${encodeURIComponent(ep.videoId)}.srt`}
@@ -832,8 +1016,8 @@ export const ShowView: FC<ShowViewProps> = ({
                 {(ep.status === "error" || ep.status === "cancelled") && (
                   <button
                     type="button"
-                    class={cx(pillBtn, pillBtnActive)}
-                    style={{ height: "30px", fontSize: "12px" }}
+                    class={cx(btnBase, btnPrimary)}
+                    style={{ height: "30px", fontSize: "12.5px" }}
                     onClick={() => onRetryJob(ep.videoId)}
                   >
                     <Icon icon={RotateCcw} size={12} />
@@ -843,8 +1027,8 @@ export const ShowView: FC<ShowViewProps> = ({
                 {(isRunning || isQueued) && (
                   <button
                     type="button"
-                    class={cx(pillBtn, pillBtnDanger)}
-                    style={{ height: "30px", fontSize: "12px" }}
+                    class={cx(btnBase, btnDanger)}
+                    style={{ height: "30px", fontSize: "12.5px" }}
                     onClick={() => onCancelJob(ep.videoId)}
                   >
                     <Icon icon={X} size={12} />
@@ -865,12 +1049,12 @@ export const ShowView: FC<ShowViewProps> = ({
                         alignItems: "center",
                         justifyContent: "space-between",
                         gap: "12px",
-                        marginBottom: "16px",
+                        marginBottom: "18px",
                         flexShrink: 0,
                       }}
                     >
                       <div class={searchMini}>
-                        <span style={{ color: "var(--subtle)" }}>
+                        <span style={{ color: "var(--subtle)", display: "grid", placeItems: "center" }}>
                           <Icon icon={Search} size={13} />
                         </span>
                         <input
@@ -880,39 +1064,64 @@ export const ShowView: FC<ShowViewProps> = ({
                             border: 0,
                             background: "transparent",
                             color: "var(--ink)",
-                            fontSize: "12.5px",
+                            fontSize: "13px",
                             outline: "none",
                           }}
                           value={cueFilter}
                           placeholder="Buscar fala ou tempo..."
                           onInput={(e) => setCueFilter((e.target as HTMLInputElement).value)}
                         />
+                        {cueFilter && (
+                          <button
+                            type="button"
+                            style={{
+                              border: 0,
+                              background: "transparent",
+                              color: "var(--subtle)",
+                              cursor: "pointer",
+                              display: "grid",
+                              placeItems: "center",
+                              padding: 0,
+                            }}
+                            onClick={() => setCueFilter("")}
+                          >
+                            <Icon icon={X} size={13} />
+                          </button>
+                        )}
                       </div>
-                      <span class={numCls} style={{ fontSize: "12px", color: "var(--subtle)" }}>
-                        {sub.cue_count} falas · fonte {sub.source_lang} (
-                        {sub.source_kind === "embedded" ? "embutida" : "OpenSubtitles"})
-                      </span>
+
+                      <div
+                        class={numCls}
+                        style={{ display: "flex", gap: "14px", fontSize: "12.5px", color: "var(--subtle)" }}
+                      >
+                        <span>
+                          {cueFilter ? `${filteredCues.length} de ${sub.cue_count}` : `${sub.cue_count}`} falas
+                        </span>
+                        <span>
+                          Original {sub.source_lang} ({sub.source_kind === "embedded" ? "embutida" : "OpenSubtitles"})
+                        </span>
+                      </div>
                     </div>
 
                     {cuesLoading ? (
-                      <div style={{ padding: "32px 0", fontSize: "12.5px", color: "var(--subtle)" }}>
+                      <div style={{ padding: "32px 0", fontSize: "13px", color: "var(--subtle)" }}>
                         Carregando legenda...
                       </div>
                     ) : (
-                      <div>
+                      <div style={{ maxWidth: "780px" }}>
                         {filteredCues.slice(0, 400).map((c) => (
                           <div key={c.index} class={cueRow}>
                             <span
                               class={numCls}
-                              style={{ fontSize: "12px", color: "var(--subtle)", paddingTop: "2px" }}
+                              style={{ fontSize: "12px", color: "var(--subtle)", paddingTop: "3px" }}
                             >
                               {c.time}
                             </span>
                             <span
                               style={{
-                                color: "#e4e4e7",
+                                color: "var(--ink)",
                                 whiteSpace: "pre-line",
-                                maxWidth: "68ch",
+                                maxWidth: "64ch",
                               }}
                             >
                               {c.text}
@@ -920,56 +1129,58 @@ export const ShowView: FC<ShowViewProps> = ({
                           </div>
                         ))}
                         {filteredCues.length > 400 && (
-                          <div style={{ padding: "14px 0", fontSize: "12px", color: "var(--subtle)" }}>
-                            Mostrando 400 de {filteredCues.length} falas. Use a busca acima para
-                            filtrar.
+                          <div style={{ padding: "16px 0", fontSize: "12.5px", color: "var(--subtle)" }}>
+                            Mostrando 400 de {filteredCues.length} falas. Use a busca acima para filtrar.
                           </div>
                         )}
                       </div>
                     )}
                   </>
                 ) : (
-                  <div style={{ padding: "32px 0", fontSize: "13px", color: "var(--subtle)" }}>
-                    Este episódio ainda não tem legenda salva. Veja o andamento na aba Console.
+                  <div style={{ padding: "36px 0", fontSize: "13.5px", color: "var(--muted)" }}>
+                    Este episódio ainda não tem legenda salva. Acompanhe o andamento na aba Console.
                   </div>
                 )}
               </div>
             )}
 
             {activeSubTab === "console" && (
-              <div class={cx(rightPane, numCls)} style={{ fontSize: "12.5px" }}>
+              <div class={cx(rightPane, numCls)}>
                 {job?.status === "error" && job.error && (
                   <div
                     style={{
-                      marginBottom: "14px",
-                      padding: "10px 14px",
+                      marginBottom: "16px",
+                      padding: "12px 14px",
                       borderRadius: "8px",
-                      background: "rgba(185, 74, 74, 0.12)",
-                      border: "1px solid rgba(185, 74, 74, 0.35)",
-                      color: "#e5a3a3",
+                      background: "rgba(190, 90, 90, 0.12)",
+                      border: "1px solid rgba(190, 90, 90, 0.34)",
+                      color: "var(--err-text)",
                       fontSize: "13px",
+                      maxWidth: "740px",
                     }}
                   >
                     {job.error}
                   </div>
                 )}
                 {logs.length > 0 ? (
-                  logs.map((l, idx) => (
-                    <div class={cueRow} style={{ padding: "6px 0", fontSize: "12.5px" }} key={`${l.at}-${idx}`}>
-                      <span style={{ color: "var(--subtle)" }}>{fmtTs(l.at)}</span>
-                      <span
-                        style={{
-                          color: l.msg.startsWith("Erro:") ? "var(--err-text)" : "#d4d4d8",
-                          wordBreak: "break-word",
-                        }}
-                      >
-                        {l.msg}
-                      </span>
-                    </div>
-                  ))
+                  <div style={{ maxWidth: "780px" }}>
+                    {logs.map((l, idx) => (
+                      <div class={logRow} key={`${l.at}-${idx}`}>
+                        <span style={{ color: "var(--subtle)" }}>{fmtTs(l.at)}</span>
+                        <span
+                          style={{
+                            color: l.msg.startsWith("Erro:") ? "var(--err-text)" : "var(--ink-soft)",
+                            wordBreak: "break-word",
+                          }}
+                        >
+                          {l.msg}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 ) : (
-                  <div style={{ padding: "24px 0", color: "var(--subtle)" }}>
-                    Nenhum log em memória para este episódio.
+                  <div style={{ padding: "24px 0", fontSize: "13px", color: "var(--subtle)" }}>
+                    Nenhum registro recente para este episódio.
                   </div>
                 )}
               </div>
@@ -978,45 +1189,59 @@ export const ShowView: FC<ShowViewProps> = ({
             {activeSubTab === "metrics" && (
               <div class={rightPane}>
                 {tot > 0 && (
-                  <div style={{ marginBottom: "24px", maxWidth: "660px" }}>
-                    <div class={metricRow4}>
+                  <div
+                    style={{
+                      marginBottom: "28px",
+                      maxWidth: "700px",
+                      paddingBottom: "20px",
+                      borderBottom: "1px solid var(--border)",
+                    }}
+                  >
+                    <div class={metricStrip}>
                       <div>
                         <div style={{ fontSize: "12px", color: "var(--subtle)" }}>Total</div>
-                        <div class={numCls} style={{ fontSize: "20px", fontWeight: 600, marginTop: "4px" }}>
+                        <div class={numCls} style={{ fontSize: "22px", fontWeight: 600, marginTop: "2px", letterSpacing: "-0.02em" }}>
                           {fmtTok(tot)}
                         </div>
                       </div>
                       <div>
-                        <div style={{ fontSize: "12px", color: "var(--subtle)" }}>Input</div>
-                        <div class={numCls} style={{ fontSize: "20px", fontWeight: 600, marginTop: "4px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "var(--subtle)" }}>
+                          <span class={swatch} style={{ background: "#7c756b" }} />
+                          Input
+                        </div>
+                        <div class={numCls} style={{ fontSize: "22px", fontWeight: 600, marginTop: "2px", letterSpacing: "-0.02em" }}>
                           {fmtTok(inp)}{" "}
-                          <span style={{ fontSize: "12px", fontWeight: 400, color: "var(--subtle)" }}>
+                          <span style={{ fontSize: "12.5px", fontWeight: 400, color: "var(--subtle)" }}>
                             {pct(inp)}
                           </span>
                         </div>
                       </div>
                       <div>
-                        <div style={{ fontSize: "12px", color: "var(--subtle)" }}>Output</div>
-                        <div class={numCls} style={{ fontSize: "20px", fontWeight: 600, marginTop: "4px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "var(--subtle)" }}>
+                          <span class={swatch} style={{ background: "#f2efe9" }} />
+                          Output
+                        </div>
+                        <div class={numCls} style={{ fontSize: "22px", fontWeight: 600, marginTop: "2px", letterSpacing: "-0.02em" }}>
                           {fmtTok(out)}{" "}
-                          <span style={{ fontSize: "12px", fontWeight: 400, color: "var(--subtle)" }}>
+                          <span style={{ fontSize: "12.5px", fontWeight: 400, color: "var(--subtle)" }}>
                             {pct(out)}
                           </span>
                         </div>
                       </div>
                       <div>
-                        <div style={{ fontSize: "12px", color: "var(--subtle)" }}>Think</div>
-                        <div class={numCls} style={{ fontSize: "20px", fontWeight: 600, marginTop: "4px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "var(--subtle)" }}>
+                          <span class={swatch} style={{ background: "#c9a86a" }} />
+                          Raciocínio
+                        </div>
+                        <div class={numCls} style={{ fontSize: "22px", fontWeight: 600, marginTop: "2px", letterSpacing: "-0.02em" }}>
                           {fmtTok(thk)}{" "}
-                          <span style={{ fontSize: "12px", fontWeight: 400, color: "var(--subtle)" }}>
+                          <span style={{ fontSize: "12.5px", fontWeight: 400, color: "var(--subtle)" }}>
                             {pct(thk)}
                           </span>
                         </div>
                       </div>
                     </div>
-                    <div style={{ marginTop: "12px" }}>
-                      <TokenBar input={inp} output={out} reasoning={thk} lg />
-                    </div>
+                    <TokenBar input={inp} output={out} reasoning={thk} lg />
                   </div>
                 )}
 
@@ -1036,7 +1261,7 @@ export const ShowView: FC<ShowViewProps> = ({
                           key={rKey}
                           style={{
                             padding: "14px 0",
-                            borderBottom: "1px solid rgba(39, 39, 42, 0.8)",
+                            borderBottom: "1px solid var(--border)",
                           }}
                         >
                           <div
@@ -1044,16 +1269,18 @@ export const ShowView: FC<ShowViewProps> = ({
                               display: "flex",
                               flexWrap: "wrap",
                               justifyContent: "space-between",
-                              gap: "8px",
+                              gap: "10px",
                             }}
                           >
-                            <span style={{ fontSize: "13.5px", fontWeight: 500 }}>{r.label}</span>
+                            <span style={{ fontSize: "13.5px", fontWeight: 500, color: "var(--ink)" }}>
+                              {r.label}
+                            </span>
                             <div
                               class={numCls}
                               style={{
                                 display: "flex",
-                                gap: "12px",
-                                fontSize: "12px",
+                                gap: "14px",
+                                fontSize: "12.5px",
                                 color: "var(--muted)",
                               }}
                             >
@@ -1074,22 +1301,24 @@ export const ShowView: FC<ShowViewProps> = ({
                               style={{
                                 display: "flex",
                                 flexWrap: "wrap",
-                                gap: "16px",
+                                gap: "18px",
                                 marginTop: "8px",
-                                fontSize: "12px",
+                                fontSize: "12.5px",
                                 color: "var(--subtle)",
                               }}
                             >
                               <span>
-                                Input <strong style={{ color: "var(--ink)" }}>{fmtTok(rIn)}</strong>
-                                {rCache ? ` (+${fmtTok(rCache)})` : ""}
+                                Input <strong style={{ color: "var(--ink-soft)", fontWeight: 500 }}>{fmtTok(rIn)}</strong>
+                                {rCache ? ` (+${fmtTok(rCache)} cache)` : ""}
                               </span>
                               <span>
-                                Output <strong style={{ color: "var(--ink)" }}>{fmtTok(rOut)}</strong>
+                                Output <strong style={{ color: "var(--ink-soft)", fontWeight: 500 }}>{fmtTok(rOut)}</strong>
                               </span>
-                              <span>
-                                Think <strong style={{ color: "var(--ink)" }}>{fmtTok(rThk)}</strong>
-                              </span>
+                              {rThk > 0 && (
+                                <span>
+                                  Raciocínio <strong style={{ color: "var(--accent)", fontWeight: 500 }}>{fmtTok(rThk)}</strong>
+                                </span>
+                              )}
                             </div>
                           )}
 
@@ -1098,11 +1327,11 @@ export const ShowView: FC<ShowViewProps> = ({
                               <button
                                 type="button"
                                 style={{
-                                  marginTop: "8px",
+                                  marginTop: "10px",
                                   border: 0,
                                   background: "transparent",
                                   color: "var(--muted)",
-                                  fontSize: "12px",
+                                  fontSize: "12.5px",
                                   display: "inline-flex",
                                   alignItems: "center",
                                   gap: "6px",
@@ -1114,7 +1343,7 @@ export const ShowView: FC<ShowViewProps> = ({
                                 }
                               >
                                 <Icon icon={isOpen ? ChevronUp : ChevronDown} size={13} />
-                                {isOpen ? "Ocultar reasoning" : "Ver reasoning do modelo"}
+                                {isOpen ? "Ocultar raciocínio" : "Ver raciocínio do modelo"}
                               </button>
                               {isOpen && <pre class={preBox}>{r.reasoningText}</pre>}
                             </>
@@ -1126,7 +1355,7 @@ export const ShowView: FC<ShowViewProps> = ({
                 ) : (
                   <div style={{ padding: "24px 0", fontSize: "13px", color: "var(--subtle)" }}>
                     {sub
-                      ? `Traduzido em ${fmtHuman(sub.duration_ms)} (${sub.cue_count} falas). Este provedor não retornou contagem de tokens detalhada por lote.`
+                      ? `Traduzido em ${fmtHuman(sub.duration_ms)} (${sub.cue_count} falas). Este provedor não retornou contagem detalhada por lote.`
                       : "As métricas aparecem aqui assim que os lotes responderem."}
                   </div>
                 )}

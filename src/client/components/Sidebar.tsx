@@ -1,107 +1,198 @@
 import type { FC } from "hono/jsx/dom";
 import { css, cx } from "hono/jsx/dom/css";
 import { Captions, Copy, ExternalLink, Library, ListVideo, Settings } from "lucide";
-import { numCls } from "../styles";
+import { dotCls, dotErr, dotRunning, numCls } from "../styles";
 import type { JobRecord, TabId } from "../types";
 import { Icon } from "./Icon";
 
 const railCls = css`
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 0;
-  background: var(--bg);
-  border-right: 1px solid rgba(39, 39, 42, 0.8);
+  padding: 18px 14px 16px;
+  background: var(--bg-deep);
+  border-right: 1px solid var(--border);
   user-select: none;
   flex-shrink: 0;
+  @media (max-width: 1120px) and (min-width: 769px) {
+    align-items: center;
+    padding: 16px 8px;
+  }
   @media (max-width: 768px) {
     flex-direction: row;
+    align-items: center;
     justify-content: space-between;
-    padding: 8px 12px;
+    padding: 10px 16px;
     border-right: 0;
-    border-bottom: 1px solid rgba(39, 39, 42, 0.8);
+    border-bottom: 1px solid var(--border);
   }
 `;
 
-const logoBtn = css`
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+const brandBtn = css`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  margin-bottom: 20px;
   border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: background 120ms ease;
+  &:hover {
+    background: var(--surface);
+  }
+  @media (max-width: 1120px) and (min-width: 769px) {
+    padding: 4px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 768px) {
+    margin-bottom: 0;
+    padding: 4px 6px;
+  }
+`;
+
+const brandMark = css`
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   background: var(--ink);
   color: var(--bg);
   display: grid;
   place-items: center;
-  cursor: pointer;
-  margin-bottom: 14px;
-  transition: background 120ms ease;
-  &:hover {
-    background: #ffffff;
-  }
-  @media (max-width: 768px) {
-    margin-bottom: 0;
+  flex-shrink: 0;
+`;
+
+const hideCompact = css`
+  @media (max-width: 1120px) and (min-width: 769px) {
+    display: none;
   }
 `;
 
-const navGroup = css`
+const hideMobile = css`
+  @media (max-width: 768px) {
+    display: none;
+  }
+`;
+
+const navList = css`
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  gap: 3px;
   @media (max-width: 768px) {
     flex-direction: row;
+    gap: 4px;
   }
 `;
 
 const navBtn = css`
   position: relative;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
   border: 0;
   background: transparent;
-  color: var(--subtle);
-  display: grid;
-  place-items: center;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 500;
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
+  transition: background 110ms ease, color 110ms ease;
   &:hover {
-    background: var(--elevated);
+    background: var(--surface);
     color: var(--ink);
+  }
+  @media (max-width: 1120px) and (min-width: 769px) {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  @media (max-width: 768px) {
+    width: auto;
+    height: 34px;
+    padding: 0 10px;
   }
 `;
 
 const navBtnActive = css`
-  background: var(--hover);
+  background: var(--elevated);
   color: var(--ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 `;
 
-const badgeCls = css`
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--bg);
-  font-size: 10px;
-  font-weight: 600;
-  display: grid;
-  place-items: center;
+const countChip = css`
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--subtle);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  @media (max-width: 1120px) and (min-width: 769px) {
+    display: none;
+  }
 `;
 
-const badgeErr = css`
-  background: var(--err);
-  color: #ffffff;
+const compactDot = css`
+  display: none;
+  @media (max-width: 1120px) and (min-width: 769px) {
+    display: block;
+    position: absolute;
+    top: 7px;
+    right: 7px;
+  }
 `;
 
 const spacerCls = css`
   flex: 1;
   @media (max-width: 768px) {
     display: none;
+  }
+`;
+
+const footerBox = css`
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  @media (max-width: 1120px) and (min-width: 769px) {
+    align-items: center;
+  }
+  @media (max-width: 768px) {
+    display: none;
+  }
+`;
+
+const footerAction = css`
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--subtle);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 110ms ease, color 110ms ease;
+  &:hover {
+    background: var(--surface);
+    color: var(--ink-soft);
+  }
+  @media (max-width: 1120px) and (min-width: 769px) {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    justify-content: center;
   }
 `;
 
@@ -120,6 +211,7 @@ export const Sidebar: FC<SidebarProps> = ({
   onSelectTab,
   targetLang,
   manifestUrl,
+  showCount,
   jobs,
   onCopyManifest,
 }) => {
@@ -133,21 +225,35 @@ export const Sidebar: FC<SidebarProps> = ({
     <aside class={railCls}>
       <button
         type="button"
-        class={logoBtn}
+        class={brandBtn}
         title={`Cabine de Legendas (${targetLang})`}
         onClick={() => onSelectTab("shows")}
       >
-        <Icon icon={Captions} size={18} strokeWidth={2.2} />
+        <span class={brandMark}>
+          <Icon icon={Captions} size={16} strokeWidth={2.3} />
+        </span>
+        <span class={hideCompact} style={{ minWidth: 0 }}>
+          <div style={{ fontSize: "14px", fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.2 }}>
+            Cabine
+          </div>
+          <div style={{ fontSize: "11.5px", color: "var(--subtle)", lineHeight: 1.25 }}>
+            Legendas {targetLang}
+          </div>
+        </span>
       </button>
 
-      <nav class={navGroup} aria-label="Navegação principal">
+      <nav class={navList} aria-label="Navegação principal">
         <button
           type="button"
           class={cx(navBtn, activeTab === "shows" && navBtnActive)}
           title="Biblioteca"
           onClick={() => onSelectTab("shows")}
         >
-          <Icon icon={Library} size={19} />
+          <Icon icon={Library} size={17} />
+          <span class={hideCompact}>Biblioteca</span>
+          {showCount > 0 && (
+            <span class={cx(countChip, hideMobile, numCls)}>{showCount}</span>
+          )}
         </button>
 
         <button
@@ -156,11 +262,25 @@ export const Sidebar: FC<SidebarProps> = ({
           title="Fila de tradução"
           onClick={() => onSelectTab("queue")}
         >
-          <Icon icon={ListVideo} size={19} />
-          {activeCount > 0 && <span class={cx(badgeCls, numCls)}>{activeCount}</span>}
-          {activeCount === 0 && errored > 0 && (
-            <span class={cx(badgeCls, badgeErr, numCls)}>{errored}</span>
-          )}
+          <Icon icon={ListVideo} size={17} />
+          <span class={hideCompact}>Fila</span>
+          {activeCount > 0 ? (
+            <>
+              <span class={cx(countChip, numCls)} style={{ color: "var(--ink)" }}>
+                <span class={cx(dotCls, dotRunning)} />
+                {activeCount}
+              </span>
+              <span class={cx(compactDot, dotCls, dotRunning)} />
+            </>
+          ) : errored > 0 ? (
+            <>
+              <span class={cx(countChip, numCls)} style={{ color: "var(--err-text)" }}>
+                <span class={cx(dotCls, dotErr)} />
+                {errored}
+              </span>
+              <span class={cx(compactDot, dotCls, dotErr)} />
+            </>
+          ) : null}
         </button>
 
         <button
@@ -169,27 +289,41 @@ export const Sidebar: FC<SidebarProps> = ({
           title="Configurações"
           onClick={() => onSelectTab("settings")}
         >
-          <Icon icon={Settings} size={19} />
+          <Icon icon={Settings} size={17} />
+          <span class={hideCompact}>Configurações</span>
         </button>
       </nav>
 
       <div class={spacerCls} />
 
-      <div class={navGroup}>
-        <a
-          class={navBtn}
-          href={stremioInstallUrl}
-          title="Instalar addon no Stremio (1 clique)"
+      <div class={footerBox}>
+        <div
+          class={hideCompact}
+          style={{
+            fontSize: "11.5px",
+            color: "var(--subtle)",
+            padding: "0 10px 4px",
+            fontWeight: 500,
+          }}
         >
-          <Icon icon={ExternalLink} size={17} />
+          Addon Stremio
+        </div>
+        <a
+          class={footerAction}
+          href={stremioInstallUrl}
+          title="Instalar addon no Stremio"
+        >
+          <Icon icon={ExternalLink} size={15} />
+          <span class={hideCompact}>Instalar no Stremio</span>
         </a>
         <button
           type="button"
-          class={navBtn}
+          class={footerAction}
           onClick={onCopyManifest}
-          title="Copiar link do manifest.json"
+          title="Copiar endereço do manifest"
         >
-          <Icon icon={Copy} size={16} />
+          <Icon icon={Copy} size={15} />
+          <span class={hideCompact}>Copiar link</span>
         </button>
       </div>
     </aside>

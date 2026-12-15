@@ -2,33 +2,36 @@ import { useEffect, useRef, useState, type FC } from "hono/jsx/dom";
 import { css, cx } from "hono/jsx/dom/css";
 import { Search, X } from "lucide";
 import { looksLikeLink, posterUrl } from "../format";
-import { pillBtn, pillBtnActive, pillBtnSecondary } from "../styles";
+import { btnBase, btnPrimary, btnSecondary, numCls } from "../styles";
 import type { ResolvedShow, SearchMatch } from "../types";
 import { Icon } from "./Icon";
 
 const wrapCls = css`
   position: relative;
   width: 100%;
-  max-width: 460px;
-  margin: 0 auto;
+  max-width: 560px;
 `;
 
-const pillInputBox = css`
+const inputBox = css`
   display: flex;
   align-items: center;
   gap: 10px;
   height: 40px;
-  padding: 0 14px 0 16px;
-  border-radius: 999px;
-  background: var(--elevated);
+  padding: 0 12px 0 14px;
+  border-radius: 10px;
+  background: var(--surface);
   border: 1px solid var(--border);
   transition: border-color 120ms ease, background 120ms ease;
+  &:hover {
+    border-color: var(--border-hi);
+  }
   &:focus-within {
-    border-color: #52525b;
+    border-color: var(--accent);
+    background: var(--elevated);
   }
 `;
 
-const pillInput = css`
+const inputEl = css`
   flex: 1;
   min-width: 0;
   border: 0;
@@ -41,6 +44,23 @@ const pillInput = css`
   }
 `;
 
+const kbdHint = css`
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--subtle);
+  font-size: 11px;
+  font-weight: 500;
+  flex-shrink: 0;
+  @media (max-width: 640px) {
+    display: none;
+  }
+`;
+
 const clearBtn = css`
   border: 0;
   background: transparent;
@@ -48,24 +68,25 @@ const clearBtn = css`
   cursor: pointer;
   display: grid;
   place-items: center;
-  padding: 2px;
+  padding: 3px;
+  border-radius: 6px;
   &:hover {
     color: var(--ink);
+    background: var(--hover);
   }
 `;
 
 const popoverCls = css`
   position: absolute;
-  top: calc(100% + 10px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(540px, calc(100vw - 32px));
-  background: #121215;
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(560px, calc(100vw - 32px));
+  background: var(--surface);
+  border: 1px solid var(--border-hi);
+  border-radius: 12px;
   padding: 16px;
-  z-index: 40;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+  z-index: 45;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
 `;
 
 const resolvedRow = css`
@@ -75,9 +96,9 @@ const resolvedRow = css`
 `;
 
 const posterImg = css`
-  width: 56px;
-  height: 84px;
-  border-radius: 8px;
+  width: 64px;
+  height: 96px;
+  border-radius: 7px;
   object-fit: cover;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -103,24 +124,26 @@ const pickBtn = css`
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 7px 9px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: var(--ink);
   text-align: left;
   cursor: pointer;
+  transition: background 100ms ease;
   &:hover {
-    background: var(--hover);
+    background: var(--elevated);
   }
 `;
 
 const pickThumb = css`
   width: 32px;
   height: 48px;
-  border-radius: 6px;
+  border-radius: 5px;
   object-fit: cover;
   background: var(--bg);
+  border: 1px solid var(--border);
   flex-shrink: 0;
 `;
 
@@ -131,6 +154,7 @@ interface QuickBarProps {
 
 export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [value, setValue] = useState("");
@@ -146,7 +170,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
     setOpen(true);
     setErrorMsg(null);
     setMatches([]);
-    setStatusMsg("Identificando link do Stremio...");
+    setStatusMsg("Identificando título...");
     try {
       const qs = new URLSearchParams({ input: text });
       if (hintType) qs.set("type", hintType);
@@ -160,11 +184,11 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
       }
       setResolved(null);
       setStatusMsg(null);
-      setErrorMsg("Link não reconhecido. Copie o link da página da série no Stremio.");
+      setErrorMsg("Link não reconhecido. Copie o endereço da página da série no Stremio.");
       return null;
     } catch (err) {
       setStatusMsg(null);
-      setErrorMsg(`Erro ao ler link: ${err instanceof Error ? err.message : String(err)}`);
+      setErrorMsg(`Não foi possível ler o link: ${err instanceof Error ? err.message : String(err)}`);
       return null;
     }
   };
@@ -226,12 +250,12 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
         alreadyCached?: number;
       };
       if (!res.ok || data.error) {
-        onToast(data.error || "Falha ao enfileirar");
+        onToast(data.error || "Não foi possível adicionar à fila");
       } else {
         const msg =
           (data.enqueued ?? 0) > 0
-            ? `${data.showTitle}: ${data.enqueued} na fila`
-            : `${data.showTitle}: já traduzido (${data.alreadyCached ?? 0} em cache)`;
+            ? `${data.showTitle}: ${data.enqueued} episódios na fila`
+            : `${data.showTitle}: já traduzido (${data.alreadyCached ?? 0} prontos)`;
         clear();
         onEnqueued(msg);
       }
@@ -253,7 +277,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
     if (looksLikeLink(trimmed)) {
       debounceRef.current = setTimeout(() => void resolveLink(trimmed), 80);
     } else if (trimmed.length >= 2) {
-      debounceRef.current = setTimeout(() => void searchName(trimmed), 280);
+      debounceRef.current = setTimeout(() => void searchName(trimmed), 260);
     }
   };
 
@@ -298,11 +322,19 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
       }
     };
 
+    const onClickOutside = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("paste", onPaste);
+    document.addEventListener("mousedown", onClickOutside);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("paste", onPaste);
+      document.removeEventListener("mousedown", onClickOutside);
     };
   }, []);
 
@@ -312,41 +344,36 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
       ? "Traduzir filme"
       : scope === "all"
         ? `Traduzir tudo (${resolved.totalEpisodes})`
-        : `Traduzir T${scope}`;
-
-  const countTxt = resolved
-    ? resolved.type === "movie"
-      ? "Filme"
-      : `${resolved.seasons.length} ${resolved.seasons.length === 1 ? "temporada" : "temporadas"} · ${resolved.totalEpisodes} episódios`
-    : "";
+        : `Traduzir temporada ${scope}`;
 
   return (
-    <div class={wrapCls}>
-      <div class={pillInputBox}>
+    <div ref={wrapRef} class={wrapCls}>
+      <div class={inputBox}>
+        <span style={{ color: "var(--subtle)", display: "grid", placeItems: "center" }}>
+          <Icon icon={Search} size={15} />
+        </span>
         <input
           ref={inputRef}
-          class={pillInput}
+          class={inputEl}
           value={value}
-          placeholder="Buscar série ou colar link do Stremio (Ctrl+V)"
+          placeholder="Buscar série, filme ou colar link do Stremio..."
           onInput={(e) => handleInput((e.target as HTMLInputElement).value)}
           onKeyDown={handleKeyDown}
           autocomplete="off"
         />
         {value ? (
           <button type="button" class={clearBtn} onClick={clear} title="Limpar">
-            <Icon icon={X} size={15} />
+            <Icon icon={X} size={14} />
           </button>
         ) : (
-          <span style={{ color: "var(--subtle)" }}>
-            <Icon icon={Search} size={15} />
-          </span>
+          <span class={kbdHint}>Ctrl K</span>
         )}
       </div>
 
       {open && (
         <div class={popoverCls}>
-          {statusMsg && <div style={{ fontSize: "12px", color: "var(--muted)" }}>{statusMsg}</div>}
-          {errorMsg && <div style={{ fontSize: "12px", color: "var(--err-text)" }}>{errorMsg}</div>}
+          {statusMsg && <div style={{ fontSize: "12.5px", color: "var(--muted)" }}>{statusMsg}</div>}
+          {errorMsg && <div style={{ fontSize: "12.5px", color: "var(--err-text)" }}>{errorMsg}</div>}
 
           {resolved && (
             <div class={resolvedRow}>
@@ -363,6 +390,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                   style={{
                     fontSize: "15px",
                     fontWeight: 600,
+                    letterSpacing: "-0.015em",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
@@ -370,16 +398,31 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                 >
                   {resolved.name}
                 </div>
-                <div style={{ fontSize: "12px", color: "var(--muted)", marginTop: "2px" }}>
-                  {countTxt} · idioma original: {resolved.originalLang}
+                <div
+                  class={numCls}
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: "12px",
+                    fontSize: "12.5px",
+                    color: "var(--muted)",
+                    marginTop: "3px",
+                  }}
+                >
+                  <span>
+                    {resolved.type === "movie"
+                      ? "Filme"
+                      : `${resolved.seasons.length} ${resolved.seasons.length === 1 ? "temporada" : "temporadas"}, ${resolved.totalEpisodes} episódios`}
+                  </span>
+                  <span style={{ color: "var(--subtle)" }}>Original {resolved.originalLang}</span>
                 </div>
 
                 {resolved.type !== "movie" && resolved.seasons.length > 0 && (
                   <div class={chipsRow}>
                     <button
                       type="button"
-                      class={cx(pillBtn, scope === "all" ? pillBtnActive : pillBtnSecondary)}
-                      style={{ height: "28px", fontSize: "12px", padding: "0 12px" }}
+                      class={cx(btnBase, scope === "all" ? btnPrimary : btnSecondary)}
+                      style={{ height: "28px", fontSize: "12px", padding: "0 10px" }}
                       onClick={() => setScope("all")}
                     >
                       Todas ({resolved.totalEpisodes})
@@ -388,8 +431,8 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                       <button
                         key={s.season}
                         type="button"
-                        class={cx(pillBtn, scope === s.season ? pillBtnActive : pillBtnSecondary)}
-                        style={{ height: "28px", fontSize: "12px", padding: "0 12px" }}
+                        class={cx(btnBase, scope === s.season ? btnPrimary : btnSecondary)}
+                        style={{ height: "28px", fontSize: "12px", padding: "0 10px" }}
                         onClick={() => setScope(s.season)}
                       >
                         T{s.season} ({s.episodeCount})
@@ -401,14 +444,13 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                 <div class={actionsRow}>
                   <button
                     type="button"
-                    class={cx(pillBtn, pillBtnActive)}
-                    style={{ height: "32px", fontSize: "12.5px", fontWeight: 600 }}
+                    class={cx(btnBase, btnPrimary)}
                     disabled={submitting}
                     onClick={() => void submitTranslate()}
                   >
                     {buttonLabel}
                   </button>
-                  <button type="button" class={pillBtn} onClick={clear}>
+                  <button type="button" class={btnBase} onClick={clear}>
                     Cancelar
                   </button>
                 </div>
@@ -417,7 +459,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
           )}
 
           {!resolved && matches.length > 0 && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
               {matches.slice(0, 6).map((m) => (
                 <button
                   key={`${m.type}:${m.id}`}
@@ -433,7 +475,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                       (e.currentTarget as HTMLImageElement).style.visibility = "hidden";
                     }}
                   />
-                  <div style={{ minWidth: 0 }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
                     <div
                       style={{
                         fontSize: "13.5px",
@@ -445,9 +487,12 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                     >
                       {m.name}
                     </div>
-                    <div style={{ fontSize: "12px", color: "var(--subtle)" }}>
-                      {m.type === "movie" ? "Filme" : "Série"}
-                      {m.year ? ` · ${m.year}` : ""}
+                    <div
+                      class={numCls}
+                      style={{ display: "flex", gap: "10px", fontSize: "12px", color: "var(--subtle)", marginTop: "1px" }}
+                    >
+                      <span>{m.type === "movie" ? "Filme" : "Série"}</span>
+                      {m.year && <span>{m.year}</span>}
                     </div>
                   </div>
                 </button>

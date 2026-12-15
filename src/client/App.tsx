@@ -12,9 +12,12 @@ import type { DrawerTab, QueueFilter, StatusResponse, TabId } from "./types";
 
 const shellCls = css`
   display: grid;
-  grid-template-columns: 68px minmax(0, 1fr);
+  grid-template-columns: 212px minmax(0, 1fr);
   height: 100vh;
   overflow: hidden;
+  @media (max-width: 1120px) and (min-width: 769px) {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
   @media (max-width: 768px) {
     grid-template-columns: 1fr;
     height: auto;
@@ -28,29 +31,40 @@ const mainCol = css`
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: var(--bg);
 `;
 
 const topHeader = css`
-  padding: 16px 40px;
+  padding: 16px 40px 14px;
+  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
   @media (max-width: 768px) {
-    padding: 14px 20px;
+    padding: 12px 18px;
   }
+`;
+
+const topHeaderInner = css`
+  max-width: 1360px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 `;
 
 const toastCls = css`
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  right: 22px;
+  bottom: 22px;
   z-index: 70;
   background: var(--elevated);
   border: 1px solid var(--border-hi);
   color: var(--ink);
   padding: 10px 16px;
-  border-radius: 12px;
+  border-radius: 10px;
   font-size: 13px;
   font-weight: 500;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
   transition: opacity 150ms ease, transform 150ms ease;
   pointer-events: none;
   opacity: 0;
@@ -130,7 +144,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
     setActiveTab("shows");
     setSelectedShowId(imdbId);
     setSelectedVideoId(videoId ?? null);
-    setEpSubTab(tab === "console" ? "console" : "subtitle");
+    setEpSubTab(tab === "console" ? "console" : tab === "metrics" ? "metrics" : "subtitle");
   }, []);
 
   const handleSelectTab = useCallback((tab: TabId) => {
@@ -143,7 +157,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
 
   const copyManifest = () => {
     void navigator.clipboard?.writeText(boot.manifestUrl);
-    showToast("Link do manifest copiado");
+    showToast("Link copiado");
   };
 
   const cancelJob = async (videoId: string) => {
@@ -169,7 +183,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
 
   const retryJob = async (videoId: string) => {
     await fetch(`/api/jobs/${encodeURIComponent(videoId)}/retry`, { method: "POST" });
-    showToast("Reenfileirado");
+    showToast("Adicionado à fila");
     await refresh();
   };
 
@@ -177,7 +191,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
     await Promise.all(
       videoIds.map((id) => fetch(`/api/jobs/${encodeURIComponent(id)}/retry`, { method: "POST" }))
     );
-    showToast(`${videoIds.length} episódios reenfileirados`);
+    showToast(`${videoIds.length} episódios na fila`);
     await refresh();
   };
 
@@ -189,12 +203,25 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
 
   const clearInactive = async () => {
     await fetch("/api/jobs", { method: "DELETE" });
+    showToast("Histórico limpo");
     await refresh();
   };
 
   const deleteSubtitle = async (videoId: string) => {
     await fetch(`/api/subtitles/${encodeURIComponent(videoId)}`, { method: "DELETE" });
     showToast("Legenda removida");
+    await refresh();
+  };
+
+  const retranslateEpisode = async (videoId: string, mediaType: string) => {
+    await fetch(`/api/subtitles/${encodeURIComponent(videoId)}`, { method: "DELETE" });
+    await fetch("/api/translate/episode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ videoId, mediaType }),
+    });
+    showToast("Re-tradução iniciada");
+    setEpSubTab("console");
     await refresh();
   };
 
@@ -214,13 +241,15 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
         <div class={mainCol}>
           {!(activeTab === "shows" && selectedShow) && (
             <header class={topHeader}>
-              <QuickBar
-                onToast={showToast}
-                onEnqueued={(msg) => {
-                  showToast(msg);
-                  void refresh();
-                }}
-              />
+              <div class={topHeaderInner}>
+                <QuickBar
+                  onToast={showToast}
+                  onEnqueued={(msg) => {
+                    showToast(msg);
+                    void refresh();
+                  }}
+                />
+              </div>
             </header>
           )}
 
@@ -238,14 +267,21 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
               onChangeSubTab={setEpSubTab}
               onCancelJob={(id) => void cancelJob(id)}
               onRetryJob={(id) => void retryJob(id)}
+              onRetranslateEpisode={(id, mt) => void retranslateEpisode(id, mt)}
               onRetryShowErrors={(ids) => void retryMany(ids)}
               onCancelShowActive={(ids) => void cancelMany(ids)}
               onDeleteSubtitle={(id) => void deleteSubtitle(id)}
+              onToast={showToast}
             />
           )}
 
           {activeTab === "shows" && !selectedShow && (
-            <ProjectsView shows={shows} onOpenDrawer={openShow} />
+            <ProjectsView
+              shows={shows}
+              jobs={jobs}
+              onOpenDrawer={openShow}
+              onOpenQueue={() => setActiveTab("queue")}
+            />
           )}
 
           {activeTab === "queue" && (
@@ -275,9 +311,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
         </div>
       </div>
 
-      <div class={cx(toastCls, toast.visible && toastShow)} role="status">
-        {toast.msg}
-      </div>
+      <div class={cx(toastCls, toast.visible && toastShow)}>{toast.msg}</div>
     </div>
   );
 };

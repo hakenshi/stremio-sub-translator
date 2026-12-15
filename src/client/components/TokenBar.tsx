@@ -4,21 +4,21 @@ import { css, cx } from "hono/jsx/dom/css";
 const barBase = css`
   display: flex;
   width: 100%;
-  height: 6px;
+  height: 5px;
   border-radius: 999px;
   overflow: hidden;
-  background: var(--bg);
+  background: var(--bg-deep);
   border: 1px solid var(--border);
   gap: 1px;
 `;
 
 const barLg = css`
-  height: 8px;
+  height: 7px;
 `;
 
-const segIn = css`background: #71717a;`;
-const segOut = css`background: #e4e4e7;`;
-const segThink = css`background: #3f3f46;`;
+const segIn = css`background: #7c756b;`;
+const segOut = css`background: #f2efe9;`;
+const segThink = css`background: #c9a86a;`;
 
 interface TokenBarProps {
   input: number;
