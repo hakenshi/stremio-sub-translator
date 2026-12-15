@@ -13,13 +13,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.dot-grid {
-  background-color: #0F0E15;
-  background-image: radial-gradient(rgba(146, 142, 168, 0.17) 1px, transparent 1px);
-  background-size: 14px 14px;
-}
-
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2A263C transparent;
+  scrollbar-color: #2A2E39 transparent;
 }

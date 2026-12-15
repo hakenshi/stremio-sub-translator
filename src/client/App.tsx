@@ -129,7 +129,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
 
   return (
     <>
-      <div class="grid grid-cols-1 md:grid-cols-[224px_minmax(0,1fr)] min-h-screen md:h-screen md:overflow-hidden bg-[#0F0E15]">
+      <div class="grid grid-cols-1 md:grid-cols-[224px_minmax(0,1fr)] min-h-screen md:h-screen md:overflow-hidden bg-[#0E0F12]">
         <Sidebar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
@@ -141,46 +141,44 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
           onCopyManifest={copyManifest}
         />
 
-        <div class="md:p-2.5 md:pl-0 md:h-screen md:overflow-hidden flex">
-          <main class="flex-1 min-w-0 bg-[#14121D] md:border md:border-[#262335] md:rounded-xl flex flex-col overflow-hidden relative">
-            {activeTab === "shows" && (
-              <ProjectsView
-                shows={shows}
-                onOpenDrawer={openDrawer}
-                onEnqueued={(msg) => {
-                  showToast(msg);
-                  void refresh();
-                }}
-                onToast={showToast}
-              />
-            )}
+        <main class="min-w-0 bg-[#14161B] flex flex-col overflow-hidden relative">
+          {activeTab === "shows" && (
+            <ProjectsView
+              shows={shows}
+              onOpenDrawer={openDrawer}
+              onEnqueued={(msg) => {
+                showToast(msg);
+                void refresh();
+              }}
+              onToast={showToast}
+            />
+          )}
 
-            {activeTab === "queue" && (
-              <QueueView
-                jobs={jobs}
-                concurrency={concurrency}
-                now={effectiveNow}
-                filter={queueFilter}
-                onChangeFilter={setQueueFilter}
-                onInspectJob={openDrawer}
-                onCancelJob={(id) => void cancelJob(id)}
-                onRetryJob={(id) => void retryJob(id)}
-                onRetryAllErrors={() => void retryAllErrors()}
-                onCancelAll={() => void cancelAll()}
-                onClearInactive={() => void clearInactive()}
-              />
-            )}
+          {activeTab === "queue" && (
+            <QueueView
+              jobs={jobs}
+              concurrency={concurrency}
+              now={effectiveNow}
+              filter={queueFilter}
+              onChangeFilter={setQueueFilter}
+              onInspectJob={openDrawer}
+              onCancelJob={(id) => void cancelJob(id)}
+              onRetryJob={(id) => void retryJob(id)}
+              onRetryAllErrors={() => void retryAllErrors()}
+              onCancelAll={() => void cancelAll()}
+              onClearInactive={() => void clearInactive()}
+            />
+          )}
 
-            {activeTab === "settings" && (
-              <SettingsView
-                initialConcurrency={boot.concurrency}
-                initialBatchSize={boot.batchSize}
-                onSaved={() => void refresh()}
-                onToast={showToast}
-              />
-            )}
-          </main>
-        </div>
+          {activeTab === "settings" && (
+            <SettingsView
+              initialConcurrency={boot.concurrency}
+              initialBatchSize={boot.batchSize}
+              onSaved={() => void refresh()}
+              onToast={showToast}
+            />
+          )}
+        </main>
       </div>
 
       <ShowDrawer
@@ -197,7 +195,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
       />
 
       <div
-        class={`fixed right-5 bottom-5 z-[70] bg-[#1F1C2C] border border-[#38334D] text-[#F2F1F7] px-4 py-2.5 rounded-lg text-[13px] font-medium shadow-2xl shadow-black/50 transition-all duration-150 pointer-events-none ${
+        class={`fixed right-5 bottom-5 z-[70] bg-[#1E212A] border border-[#343A4A] text-[#F1F2F4] px-4 py-2.5 rounded-lg text-[13px] font-medium shadow-2xl shadow-black/50 transition-all duration-150 pointer-events-none ${
           toast.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-1.5"
         }`}
         role="status"

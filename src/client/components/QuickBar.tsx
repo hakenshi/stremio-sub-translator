@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FC } from "hono/jsx/dom";
+import { Plus, Search, X } from "lucide";
 import { looksLikeLink, posterUrl } from "../format";
 import type { ResolvedShow, SearchMatch } from "../types";
+import { Icon } from "./Icon";
 
 interface QuickBarProps {
   onEnqueued: (message: string) => void;
@@ -185,7 +187,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
   }, []);
 
   const buttonLabel = !resolved
-    ? "+ Nova"
+    ? "Traduzir"
     : resolved.type === "movie"
       ? "Traduzir filme"
       : scope === "all"
@@ -199,15 +201,12 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
     : "";
 
   return (
-    <div class="relative flex items-center justify-end gap-2.5 flex-1 max-w-[480px]">
-      <div class="flex items-center gap-2 flex-1 min-w-[200px] max-w-[340px] h-9 px-2.5 rounded-lg bg-[#0F0E15] border border-[#262335] focus-within:border-[#38334D] text-[#5E5A74] transition-colors">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
+    <div class="relative flex items-center justify-end gap-2.5 flex-1 max-w-[490px]">
+      <div class="flex items-center gap-2 flex-1 min-w-[210px] max-w-[350px] h-9 px-2.5 rounded-lg bg-[#101216] border border-[#262A36] focus-within:border-[#F5C451]/60 text-[#6B7280] transition-colors">
+        <Icon icon={Search} size={14} />
         <input
           ref={inputRef}
-          class="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#F2F1F7] placeholder:text-[#5E5A74] outline-none"
+          class="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#F1F2F4] placeholder:text-[#6B7280] outline-none"
           value={value}
           placeholder="Colar link do Stremio ou buscar..."
           onInput={(e) => handleInput((e.target as HTMLInputElement).value)}
@@ -215,10 +214,10 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
           autocomplete="off"
         />
         <span class="hidden sm:inline-flex items-center gap-0.5 shrink-0">
-          <kbd class="font-mono text-[10.5px] text-[#928EA8] bg-[#1F1C2C] border border-[#262335] rounded px-1 py-0.5 leading-none">
+          <kbd class="font-mono text-[10.5px] text-[#8A91A0] bg-[#1C1F27] border border-[#2A2F3D] rounded px-1 py-0.5 leading-none">
             Ctrl
           </kbd>
-          <kbd class="font-mono text-[10.5px] text-[#928EA8] bg-[#1F1C2C] border border-[#262335] rounded px-1 py-0.5 leading-none">
+          <kbd class="font-mono text-[10.5px] text-[#8A91A0] bg-[#1C1F27] border border-[#2A2F3D] rounded px-1 py-0.5 leading-none">
             K
           </kbd>
         </span>
@@ -226,22 +225,23 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
 
       <button
         type="button"
-        class="h-9 px-3.5 rounded-lg bg-violet-500 hover:bg-violet-400 disabled:opacity-50 text-white text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+        class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#F5C451] hover:bg-[#F7CF6B] disabled:opacity-50 text-[#111318] text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
         disabled={submitting}
         onClick={() => void submitTranslate()}
       >
+        <Icon icon={Plus} size={14} strokeWidth={2.4} />
         {buttonLabel}
       </button>
 
       {open && (
-        <div class="absolute top-[calc(100%+8px)] right-0 w-[min(560px,calc(100vw-32px))] bg-[#181622] border border-[#38334D] rounded-xl p-3.5 z-40 shadow-2xl shadow-black/60">
-          {statusMsg && <div class="text-xs text-[#928EA8]">{statusMsg}</div>}
-          {errorMsg && <div class="text-xs text-red-300">{errorMsg}</div>}
+        <div class="absolute top-[calc(100%+8px)] right-0 w-[min(560px,calc(100vw-32px))] bg-[#181A20] border border-[#343A4A] rounded-xl p-3.5 z-40 shadow-2xl shadow-black/60">
+          {statusMsg && <div class="text-xs text-[#8A91A0]">{statusMsg}</div>}
+          {errorMsg && <div class="text-xs text-rose-300">{errorMsg}</div>}
 
           {resolved && (
             <div class="grid grid-cols-[44px_minmax(0,1fr)_auto] gap-3.5 items-start">
               <img
-                class="w-11 h-16 rounded-md object-cover bg-[#0F0E15] border border-[#262335]"
+                class="w-11 h-16 rounded-md object-cover bg-[#101216] border border-[#262A36]"
                 src={posterUrl(resolved.id)}
                 alt=""
                 onError={(e: Event) => {
@@ -249,8 +249,8 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                 }}
               />
               <div class="min-w-0">
-                <div class="text-[15px] font-semibold text-[#F2F1F7] truncate">{resolved.name}</div>
-                <div class="text-xs text-[#928EA8] mt-0.5">
+                <div class="text-[15px] font-semibold text-[#F1F2F4] truncate">{resolved.name}</div>
+                <div class="text-xs text-[#8A91A0] mt-0.5">
                   {countTxt} · original: {resolved.originalLang}
                 </div>
                 {resolved.type !== "movie" && resolved.seasons.length > 0 && (
@@ -259,8 +259,8 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                       type="button"
                       class={`h-6.5 px-2.5 rounded-md border text-xs cursor-pointer transition-colors ${
                         scope === "all"
-                          ? "bg-violet-500/20 border-violet-500 text-white font-medium"
-                          : "bg-[#0F0E15] border-[#262335] text-[#928EA8] hover:text-white"
+                          ? "bg-[#F5C451]/18 border-[#F5C451] text-[#F5C451] font-medium"
+                          : "bg-[#101216] border-[#262A36] text-[#8A91A0] hover:text-white"
                       }`}
                       onClick={() => setScope("all")}
                     >
@@ -272,8 +272,8 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                         type="button"
                         class={`h-6.5 px-2.5 rounded-md border text-xs cursor-pointer transition-colors ${
                           scope === s.season
-                            ? "bg-violet-500/20 border-violet-500 text-white font-medium"
-                            : "bg-[#0F0E15] border-[#262335] text-[#928EA8] hover:text-white"
+                            ? "bg-[#F5C451]/18 border-[#F5C451] text-[#F5C451] font-medium"
+                            : "bg-[#101216] border-[#262A36] text-[#8A91A0] hover:text-white"
                         }`}
                         onClick={() => setScope(s.season)}
                       >
@@ -285,10 +285,11 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
               </div>
               <button
                 type="button"
-                class="h-7 px-2.5 rounded-md text-xs text-[#928EA8] hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                class="w-7 h-7 rounded-md grid place-items-center text-[#8A91A0] hover:text-white hover:bg-white/[0.06] cursor-pointer"
                 onClick={clear}
+                title="Limpar"
               >
-                Limpar
+                <Icon icon={X} size={14} />
               </button>
             </div>
           )}
@@ -299,11 +300,11 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                 <button
                   key={`${m.type}:${m.id}`}
                   type="button"
-                  class="flex items-center gap-2.5 w-full px-2 py-1.5 rounded-lg hover:bg-[#1F1C2C] text-left cursor-pointer transition-colors"
+                  class="flex items-center gap-2.5 w-full px-2 py-1.5 rounded-lg hover:bg-[#222631] text-left cursor-pointer transition-colors"
                   onClick={() => void resolveLink(m.id, m.type)}
                 >
                   <img
-                    class="w-7 h-10 rounded object-cover bg-[#0F0E15] shrink-0"
+                    class="w-7 h-10 rounded object-cover bg-[#101216] shrink-0"
                     src={posterUrl(m.id)}
                     alt=""
                     onError={(e: Event) => {
@@ -311,8 +312,8 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                     }}
                   />
                   <div class="min-w-0">
-                    <div class="text-[13.5px] font-medium text-[#F2F1F7] truncate">{m.name}</div>
-                    <div class="text-xs text-[#928EA8]">
+                    <div class="text-[13.5px] font-medium text-[#F1F2F4] truncate">{m.name}</div>
+                    <div class="text-xs text-[#8A91A0]">
                       {m.type === "movie" ? "Filme" : "Série"}
                       {m.year ? ` (${m.year})` : ""}
                     </div>

@@ -1,6 +1,8 @@
 import { useEffect, useState, type FC } from "hono/jsx/dom";
+import { Check } from "lucide";
 import { fmtTs } from "../format";
 import type { PublicConfig } from "../types";
+import { Icon } from "./Icon";
 
 interface SettingsViewProps {
   initialConcurrency: number;
@@ -87,23 +89,23 @@ export const SettingsView: FC<SettingsViewProps> = ({
   };
 
   const fieldCls =
-    "w-full h-9 px-3 rounded-lg border border-[#262335] focus:border-violet-500 bg-[#0F0E15] text-[13.5px] text-[#F2F1F7] outline-none";
+    "w-full h-9 px-3 rounded-lg border border-[#262A36] focus:border-[#F5C451] bg-[#101216] text-[13.5px] text-[#F1F2F4] outline-none";
 
   return (
-    <div class="flex-1 overflow-y-auto px-5 py-7 md:px-12 md:py-10">
-      <div class="max-w-[1120px] mx-auto w-full">
+    <div class="flex-1 overflow-y-auto px-5 py-7 md:px-10 md:py-9">
+      <div class="max-w-[1160px] mx-auto w-full">
         <div class="mb-6">
-          <h2 class="text-[26px] font-semibold tracking-tight text-[#F2F1F7]">Configurações</h2>
-          <p class="text-[13.5px] text-[#928EA8] mt-1">
+          <h2 class="text-[24px] font-semibold tracking-tight text-[#F1F2F4]">Configurações</h2>
+          <p class="text-[13px] text-[#8A91A0] mt-0.5">
             Salvas no SQLite e aplicadas na hora sem reiniciar.
           </p>
         </div>
 
-        <div class="max-w-[740px] border border-[#262335] rounded-xl bg-[#181622] divide-y divide-[#262335] overflow-hidden">
+        <div class="max-w-[740px] border border-[#262A36] rounded-xl bg-[#181A20] divide-y divide-[#222631] overflow-hidden">
           <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="text-sm font-medium text-[#F2F1F7]">Modelo do OpenCode</div>
-              <div class="text-xs text-[#928EA8] mt-1">
+              <div class="text-sm font-medium text-[#F1F2F4]">Modelo do OpenCode</div>
+              <div class="text-xs text-[#8A91A0] mt-1">
                 Modelos sem thinking (ex: gpt-6-luna-fast ou gemini-2.5-flash) gastam menos tokens e
                 são mais rápidos.
               </div>
@@ -132,8 +134,8 @@ export const SettingsView: FC<SettingsViewProps> = ({
 
           <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="text-sm font-medium text-[#F2F1F7]">Traduções simultâneas</div>
-              <div class="text-xs text-[#928EA8] mt-1">
+              <div class="text-sm font-medium text-[#F1F2F4]">Traduções simultâneas</div>
+              <div class="text-xs text-[#8A91A0] mt-1">
                 Quantos episódios traduzir em paralelo na fila.
               </div>
             </div>
@@ -144,8 +146,8 @@ export const SettingsView: FC<SettingsViewProps> = ({
                   type="button"
                   class={`min-w-10 h-8.5 px-2.5 rounded-lg border font-mono text-[13px] font-medium cursor-pointer transition-colors ${
                     concurrency === n
-                      ? "bg-violet-500/20 border-violet-500 text-white"
-                      : "bg-[#0F0E15] border-[#262335] text-[#928EA8] hover:text-white hover:border-[#38334D]"
+                      ? "bg-[#F5C451]/18 border-[#F5C451] text-[#F5C451]"
+                      : "bg-[#101216] border-[#262A36] text-[#8A91A0] hover:text-white hover:border-[#363C4D]"
                   }`}
                   onClick={() => setConcurrency(n)}
                 >
@@ -157,8 +159,8 @@ export const SettingsView: FC<SettingsViewProps> = ({
 
           <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="text-sm font-medium text-[#F2F1F7]">Falas por lote</div>
-              <div class="text-xs text-[#928EA8] mt-1">
+              <div class="text-sm font-medium text-[#F1F2F4]">Falas por lote</div>
+              <div class="text-xs text-[#8A91A0] mt-1">
                 Quantas falas enviar por request ao modelo (160–250 funciona bem).
               </div>
             </div>
@@ -169,8 +171,8 @@ export const SettingsView: FC<SettingsViewProps> = ({
                   type="button"
                   class={`min-w-10 h-8.5 px-2.5 rounded-lg border font-mono text-[13px] font-medium cursor-pointer transition-colors ${
                     batchSize === n
-                      ? "bg-violet-500/20 border-violet-500 text-white"
-                      : "bg-[#0F0E15] border-[#262335] text-[#928EA8] hover:text-white hover:border-[#38334D]"
+                      ? "bg-[#F5C451]/18 border-[#F5C451] text-[#F5C451]"
+                      : "bg-[#101216] border-[#262A36] text-[#8A91A0] hover:text-white hover:border-[#363C4D]"
                   }`}
                   onClick={() => setBatchSize(n)}
                 >
@@ -182,8 +184,8 @@ export const SettingsView: FC<SettingsViewProps> = ({
 
           <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="text-sm font-medium text-[#F2F1F7]">Idioma das legendas</div>
-              <div class="text-xs text-[#928EA8] mt-1">Idioma final gerado para o Stremio.</div>
+              <div class="text-sm font-medium text-[#F1F2F4]">Idioma das legendas</div>
+              <div class="text-xs text-[#8A91A0] mt-1">Idioma final gerado para o Stremio.</div>
             </div>
             <select
               class={fieldCls}
@@ -200,32 +202,32 @@ export const SettingsView: FC<SettingsViewProps> = ({
 
           <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="text-sm font-medium text-[#F2F1F7]">Comportamento</div>
-              <div class="text-xs text-[#928EA8] mt-1">Regras de adaptação e disparo automático.</div>
+              <div class="text-sm font-medium text-[#F1F2F4]">Comportamento</div>
+              <div class="text-xs text-[#8A91A0] mt-1">Regras de adaptação e disparo automático.</div>
             </div>
             <div class="flex flex-col gap-2.5">
-              <label class="flex items-center gap-2.5 text-[13.5px] text-[#F2F1F7] cursor-pointer">
+              <label class="flex items-center gap-2.5 text-[13.5px] text-[#F1F2F4] cursor-pointer">
                 <input
                   type="checkbox"
-                  class="w-4 h-4 accent-violet-500 cursor-pointer"
+                  class="w-4 h-4 accent-[#F5C451] cursor-pointer"
                   checked={stripHonorifics}
                   onChange={(e) => setStripHonorifics((e.target as HTMLInputElement).checked)}
                 />
                 Remover honoríficos japoneses (-san, -chan, -kun, -senpai)
               </label>
-              <label class="flex items-center gap-2.5 text-[13.5px] text-[#F2F1F7] cursor-pointer">
+              <label class="flex items-center gap-2.5 text-[13.5px] text-[#F1F2F4] cursor-pointer">
                 <input
                   type="checkbox"
-                  class="w-4 h-4 accent-violet-500 cursor-pointer"
+                  class="w-4 h-4 accent-[#F5C451] cursor-pointer"
                   checked={autoOnPlay}
                   onChange={(e) => setAutoOnPlay((e.target as HTMLInputElement).checked)}
                 />
                 Traduzir automaticamente ao dar play no Stremio
               </label>
-              <label class="flex items-center gap-2.5 text-[13.5px] text-[#F2F1F7] cursor-pointer">
+              <label class="flex items-center gap-2.5 text-[13.5px] text-[#F1F2F4] cursor-pointer">
                 <input
                   type="checkbox"
-                  class="w-4 h-4 accent-violet-500 cursor-pointer"
+                  class="w-4 h-4 accent-[#F5C451] cursor-pointer"
                   checked={prefetchSeason}
                   onChange={(e) => setPrefetchSeason((e.target as HTMLInputElement).checked)}
                 />
@@ -236,8 +238,8 @@ export const SettingsView: FC<SettingsViewProps> = ({
 
           <div class="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)] gap-4 p-5 items-start">
             <div>
-              <div class="text-sm font-medium text-[#F2F1F7]">Servidor local do Stremio</div>
-              <div class="text-xs text-[#928EA8] mt-1">
+              <div class="text-sm font-medium text-[#F1F2F4]">Servidor local do Stremio</div>
+              <div class="text-xs text-[#8A91A0] mt-1">
                 Fallback via Torrentio quando o OpenSubtitles não tem a legenda.
               </div>
             </div>
@@ -254,12 +256,13 @@ export const SettingsView: FC<SettingsViewProps> = ({
             <div class="flex items-center gap-3">
               <button
                 type="button"
-                class="h-9 px-4 rounded-lg bg-violet-500 hover:bg-violet-400 text-white text-[13px] font-semibold cursor-pointer transition-colors"
+                class="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#F5C451] hover:bg-[#F7CF6B] text-[#111318] text-[13px] font-semibold cursor-pointer transition-colors"
                 onClick={() => void handleSave()}
               >
+                <Icon icon={Check} size={14} strokeWidth={2.4} />
                 Salvar alterações
               </button>
-              {savedHint && <span class="text-xs text-[#928EA8]">{savedHint}</span>}
+              {savedHint && <span class="text-xs text-[#8A91A0]">{savedHint}</span>}
             </div>
           </div>
         </div>
