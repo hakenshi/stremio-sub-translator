@@ -1,11 +1,12 @@
 import { Hono } from "hono";
+import { serveStatic } from "hono/serve-static";
 import { cors } from "hono/cors";
 import { langToStremioCode, loadConfig, splitModelString } from "./config";
 import { SubtitleDB } from "./db";
 import { TranslationManager } from "./queue";
 import { getShowMeta } from "./sources";
 import { OpenCodeTranslator } from "./translator";
-import { renderDashboard } from "./ui";
+import { renderDashboard } from "./views/App";
 
 const config = loadConfig();
 const db = new SubtitleDB(config.dbPath);
@@ -72,6 +73,16 @@ app.use(
   })
 );
 
+app.use(
+  "/public/*",
+  serveStatic({
+    root: "./",
+    getContent: async (path) => {
+      const file = Bun.file(path);
+      return (await file.exists()) ? file.stream() : null;
+    },
+  })
+);
 app.get("/", (c) => c.html(renderDashboard(config)));
 app.get("/manifest.json", (c) => c.json(buildManifest()));
 
