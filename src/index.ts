@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { loadConfig } from "./config";
 import { SubtitleDB } from "./db";
 import { TranslationManager } from "./queue";
+import { getShowMeta } from "./sources";
 import { OpenCodeTranslator } from "./translator";
 import { renderDashboard } from "./ui";
 
@@ -146,14 +147,12 @@ app.get("/api/status", (c) =>
   })
 );
 
-app.get("/api/search", async (c) => {
-  const q = (c.req.query("q") || "").trim();
-  if (!q) return c.json({ matches: [] });
+async function searchCinemeta(query: string) {
   const matches: Array<{ id: string; type: string; name: string; year?: string }> = [];
   for (const mt of ["series", "movie"]) {
     try {
       const res = await fetch(
-        `https://v3-cinemeta.strem.io/catalog/${mt}/top/search=${encodeURIComponent(q)}.json`,
+        `https://v3-cinemeta.strem.io/catalog/${mt}/top/search=${encodeURIComponent(query)}.json`,
         { signal: AbortSignal.timeout(8_000) }
       );
       if (!res.ok) continue;
@@ -170,7 +169,70 @@ app.get("/api/search", async (c) => {
       // ignore catalog errors
     }
   }
-  return c.json({ matches });
+  return matches;
+}
+
+app.get("/api/search", async (c) => {
+  const q = (c.req.query("q") || "").trim();
+  if (!q) return c.json({ matches: [] });
+  return c.json({ matches: await searchCinemeta(q) });
+});
+
+app.get("/api/meta/:type/:imdbId", async (c) => {
+  const mediaType = c.req.param("type") === "movie" ? "movie" : "series";
+  const imdbId = decodeURIComponent(c.req.param("imdbId"));
+  const meta = await getShowMeta(mediaType, imdbId);
+  const seasonMap = new Map<number, number>();
+  for (const ep of meta.episodes) {
+    seasonMap.set(ep.season, (seasonMap.get(ep.season) ?? 0) + 1);
+  }
+  const seasons = Array.from(seasonMap.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([season, episodeCount]) => ({ season, episodeCount }));
+  return c.json({
+    id: meta.id,
+    type: meta.type,
+    name: meta.name,
+    originalLang: meta.originalLang,
+    totalEpisodes: meta.type === "movie" ? 1 : meta.episodes.length,
+    seasons,
+  });
+});
+
+app.post("/api/translate/show", async (c) => {
+  const body = await c.req.json<{
+    query?: string;
+    imdbId?: string;
+    mediaType?: string;
+    season?: number | "all";
+  }>();
+
+  let imdbId = body?.imdbId?.trim();
+  let mediaType = body?.mediaType;
+
+  if (!imdbId && body?.query?.trim()) {
+    const matches = await searchCinemeta(body.query.trim());
+    if (matches.length === 0) {
+      return c.json({ error: `Nenhum título encontrado para "${body.query.trim()}".` }, 404);
+    }
+    imdbId = matches[0].id;
+    mediaType = mediaType || matches[0].type;
+  }
+
+  if (!imdbId) {
+    return c.json({ error: "Informe o nome da série/filme (query) ou imdbId." }, 400);
+  }
+
+  try {
+    const result = await manager.enqueueShow({
+      mediaType: mediaType || "series",
+      imdbId,
+      season: body?.season ?? "all",
+    });
+    return c.json({ imdbId, mediaType: mediaType || "series", ...result });
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
+  }
 });
 
 app.post("/api/translate/episode", async (c) => {
@@ -213,11 +275,44 @@ app.post("/api/translate/season", async (c) => {
     mediaType?: string;
   }>();
   if (!body?.imdbId || !body?.season) {
-    return c.json({ error: "imdbId and season are required" }, 400);
+    return c.json({ error: "imdbId e season são obrigatórios." }, 400);
+  }
+  const seasonNum = Number(body.season);
+  if (!Number.isInteger(seasonNum) || seasonNum < 1) {
+    return c.json({ error: "Número de temporada inválido." }, 400);
   }
   const mediaType = body.mediaType || "series";
-  const enqueued = await manager.enqueueSeason(mediaType, `${body.imdbId}:${body.season}:0`);
-  return c.json({ imdbId: body.imdbId, season: body.season, enqueued });
+  try {
+    const result = await manager.enqueueSeason(
+      mediaType,
+      `${body.imdbId}:${seasonNum}:0`,
+      true
+    );
+    return c.json({ imdbId: body.imdbId, season: seasonNum, ...result });
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
+  }
+});
+
+app.post("/api/jobs/cancel-all", (c) => {
+  return c.json(manager.cancelAll());
+});
+
+app.post("/api/jobs/:videoId/cancel", (c) => {
+  const videoId = decodeURIComponent(c.req.param("videoId"));
+  return c.json({ videoId, ...manager.cancelJob(videoId) });
+});
+
+app.post("/api/jobs/:videoId/retry", (c) => {
+  const videoId = decodeURIComponent(c.req.param("videoId"));
+  const mediaType = c.req.query("type") || undefined;
+  const queued = manager.retryJob(videoId, mediaType);
+  return c.json({ videoId, queued });
+});
+
+app.delete("/api/jobs", (c) => {
+  db.clearInactiveJobs(config.targetLang);
+  return c.json({ cleared: true });
 });
 
 app.delete("/api/subtitles/:videoId", (c) => {

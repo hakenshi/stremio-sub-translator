@@ -24,7 +24,7 @@ export interface JobRecord {
   video_id: string;
   target_lang: string;
   show_title: string;
-  status: "queued" | "running" | "done" | "error";
+  status: "queued" | "running" | "done" | "error" | "cancelled";
   started_at: number | null;
   finished_at: number | null;
   duration_ms: number | null;
@@ -103,6 +103,15 @@ export class SubtitleDB {
         // column already exists
       }
     }
+
+    // Mark any stale in-flight jobs from a previous crash/restart
+    this.db.exec(`
+      UPDATE jobs
+      SET status = 'error',
+          error = 'Interrompido ao reiniciar o servidor',
+          updated_at = datetime('now')
+      WHERE status IN ('running', 'queued')
+    `);
   }
 
   getSubtitle(videoId: string, targetLang: string): SubtitleRecord | null {
@@ -229,11 +238,25 @@ export class SubtitleDB {
       .query<JobRecord, [number]>(
         `SELECT * FROM jobs
          ORDER BY
-           CASE status WHEN 'running' THEN 0 WHEN 'queued' THEN 1 WHEN 'error' THEN 2 ELSE 3 END,
+           CASE status
+             WHEN 'running' THEN 0
+             WHEN 'queued' THEN 1
+             WHEN 'error' THEN 2
+             WHEN 'cancelled' THEN 3
+             ELSE 4
+           END,
            updated_at DESC
          LIMIT ?`
       )
       .all(limit);
+  }
+
+  clearInactiveJobs(targetLang: string) {
+    this.db
+      .query(
+        "DELETE FROM jobs WHERE target_lang = ? AND status NOT IN ('running', 'queued')"
+      )
+      .run(targetLang);
   }
 
   close() {

@@ -192,6 +192,47 @@ export function renderDashboard(config: AppConfig): string {
     }
 
     .stage-status.idle { color: var(--ok); }
+    .stage-status.warn { color: var(--err); }
+
+    .metric-err strong { color: var(--err); }
+
+    .queue-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-danger-outline {
+      background: transparent;
+      border-color: rgba(248, 113, 113, 0.35);
+      color: var(--err);
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+    .btn-danger-outline:hover {
+      background: var(--err-dim);
+      border-color: var(--err);
+    }
+
+    .btn-mini {
+      background: var(--console-raised);
+      border-color: var(--hairline-strong);
+      color: var(--ink);
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .btn-mini:hover { border-color: var(--sub-gold); color: var(--sub-gold); }
+
+    .btn-mini-cancel {
+      background: transparent;
+      border-color: rgba(248, 113, 113, 0.32);
+      color: var(--err);
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .btn-mini-cancel:hover { background: var(--err-dim); border-color: var(--err); }
 
     .status-dot {
       width: 8px;
@@ -378,15 +419,29 @@ export function renderDashboard(config: AppConfig): string {
       margin-top: 14px;
       padding-top: 14px;
       border-top: 1px solid var(--hairline);
-      display: grid;
-      grid-template-columns: 1fr 84px;
-      gap: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .selected-summary {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .selected-summary strong {
+      color: var(--ink);
+      font-weight: 600;
     }
 
     .season-form .btn-primary {
-      grid-column: 1 / -1;
-      margin-top: 4px;
-      padding: 10px 14px;
+      width: 100%;
+      padding: 11px 14px;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
     }
 
     .field-label {
@@ -419,11 +474,18 @@ export function renderDashboard(config: AppConfig): string {
 
     .queue-row {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-columns: minmax(0, 1fr) auto auto auto;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       padding: 12px 2px;
       border-bottom: 1px solid var(--hairline);
+    }
+
+    @media (max-width: 640px) {
+      .queue-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+      }
     }
 
     .q-title {
@@ -457,10 +519,11 @@ export function renderDashboard(config: AppConfig): string {
       font-weight: 600;
     }
 
-    .pill-running { background: var(--sub-gold-dim); color: var(--sub-gold); }
-    .pill-queued  { background: var(--console-raised); color: var(--muted); }
-    .pill-done    { background: var(--ok-dim); color: var(--ok); }
-    .pill-error   { background: var(--err-dim); color: var(--err); }
+    .pill-running   { background: var(--sub-gold-dim); color: var(--sub-gold); }
+    .pill-queued    { background: var(--console-raised); color: var(--muted); }
+    .pill-done      { background: var(--ok-dim); color: var(--ok); }
+    .pill-error     { background: var(--err-dim); color: var(--err); }
+    .pill-cancelled { background: rgba(139, 149, 171, 0.14); color: var(--muted); }
 
     .timecode {
       font-family: "JetBrains Mono", ui-monospace, monospace;
@@ -591,6 +654,7 @@ export function renderDashboard(config: AppConfig): string {
         <div class="stage-metrics">
           <span><strong id="mSaved">0</strong> salvas</span>
           <span><strong id="mQueued">0</strong> na fila</span>
+          <span class="metric-err" id="mErrWrap" style="display:none;"><strong id="mErrors">0</strong> com erro</span>
           <span>Média <strong id="mAvg">—</strong></span>
         </div>
       </div>
@@ -612,30 +676,26 @@ export function renderDashboard(config: AppConfig): string {
 
     <main class="workbench">
       <aside>
-        <h3 class="panel-title">Traduzir temporada</h3>
+        <h3 class="panel-title">Traduzir série ou filme</h3>
         <div class="control-box">
           <div class="search-row">
-            <input class="field" id="qTitle" placeholder="Buscar série ou anime..." onkeydown="if(event.key==='Enter') searchShow()" />
-            <button class="btn btn-subtle" onclick="searchShow()">Buscar</button>
+            <input class="field" id="qTitle" placeholder="Digite o nome (ex: Moral Orel, Zyuranger)..." oninput="debouncedSearch()" onkeydown="if(event.key==='Enter') handleEnter()" />
           </div>
           <div class="results-list" id="searchResults"></div>
 
           <div class="season-form">
-            <div>
-              <label class="field-label" for="imdbInput">ID do IMDb</label>
-              <input class="field" id="imdbInput" placeholder="tt2321542" />
+            <div class="selected-summary" id="selectedSummary" style="display:none;"></div>
+            <div id="seasonPickerWrap" style="display:none;">
+              <label class="field-label" for="seasonSelect">Escopo</label>
+              <select class="field" id="seasonSelect" onchange="updateActionLabel()"></select>
             </div>
-            <div>
-              <label class="field-label" for="seasonInput">Temporada</label>
-              <input class="field" id="seasonInput" type="number" min="1" value="1" />
-            </div>
-            <button class="btn btn-primary" onclick="triggerSeason()">Traduzir temporada</button>
+            <button class="btn btn-primary" id="translateBtn" onclick="triggerTranslateAll()">Traduzir tudo</button>
           </div>
         </div>
 
         <div class="howto">
           <p><strong>No Stremio:</strong> abra Addons, clique em adicionar e cole o link lá do topo.</p>
-          <p>Ao iniciar qualquer episódio, a legenda atual é traduzida na hora e o restante da temporada entra na fila automaticamente.</p>
+          <p>Digite o nome acima e clique em <strong>Traduzir tudo</strong> — ou apenas dê play no Stremio para traduzir automaticamente.</p>
         </div>
       </aside>
 
@@ -643,7 +703,11 @@ export function renderDashboard(config: AppConfig): string {
         <section class="section-block">
           <h3 class="panel-title">
             <span>Fila de tradução</span>
-            <span class="panel-count" id="queueCount"></span>
+            <span class="queue-toolbar">
+              <span class="panel-count" id="queueCount"></span>
+              <button class="btn btn-danger-outline" id="cancelAllBtn" style="display:none;" onclick="cancelAllJobs()">Cancelar tudo</button>
+              <button class="btn btn-text" id="clearJobsBtn" style="display:none;" onclick="clearInactiveJobs()">Limpar histórico</button>
+            </span>
           </h3>
           <div id="queueWrap" class="empty-msg">Nenhuma tradução em andamento.</div>
         </section>
@@ -664,7 +728,9 @@ export function renderDashboard(config: AppConfig): string {
   <script>
     let latestState = null;
     let clockOffsetMs = 0;
-    let selectedImdb = null;
+    let selectedShow = null;
+    let selectedMeta = null;
+    let searchDebounce = null;
 
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -711,6 +777,45 @@ export function renderDashboard(config: AppConfig): string {
       showToast('Link do Stremio copiado');
     }
 
+    function debouncedSearch() {
+      clearTimeout(searchDebounce);
+      const q = document.getElementById('qTitle').value.trim();
+      if (q.length < 2) {
+        document.getElementById('searchResults').innerHTML = '';
+        return;
+      }
+      searchDebounce = setTimeout(() => searchShow(), 320);
+    }
+
+    async function handleEnter() {
+      clearTimeout(searchDebounce);
+      const q = document.getElementById('qTitle').value.trim();
+      if (!q) return;
+      if (selectedShow && selectedShow.name.toLowerCase() === q.toLowerCase()) {
+        return triggerTranslateAll();
+      }
+      await searchShow();
+    }
+
+    function updateActionLabel() {
+      const btn = document.getElementById('translateBtn');
+      if (!selectedShow) {
+        btn.textContent = 'Traduzir tudo';
+        return;
+      }
+      if (selectedShow.type === 'movie') {
+        btn.textContent = 'Traduzir filme';
+        return;
+      }
+      const val = document.getElementById('seasonSelect').value;
+      if (!val || val === 'all') {
+        const total = selectedMeta ? selectedMeta.totalEpisodes : null;
+        btn.textContent = total ? 'Traduzir tudo (' + total + ' eps)' : 'Traduzir tudo';
+      } else {
+        btn.textContent = 'Traduzir Temporada ' + val;
+      }
+    }
+
     async function searchShow() {
       const q = document.getElementById('qTitle').value.trim();
       if (!q) return;
@@ -726,9 +831,9 @@ export function renderDashboard(config: AppConfig): string {
           return;
         }
         box.innerHTML = items.map((m, idx) =>
-          '<button class="result-item' + (selectedImdb === m.id ? ' selected' : '') + '" onclick="selectShow(' + idx + ')">' +
+          '<button class="result-item' + (selectedShow && selectedShow.id === m.id ? ' selected' : '') + '" onclick="selectShow(' + idx + ')">' +
             '<span>' + esc(m.name) + '</span>' +
-            '<span class="result-meta">' + esc(m.year || m.type) + '</span>' +
+            '<span class="result-meta">' + esc(m.year || (m.type === 'movie' ? 'Filme' : 'Série')) + '</span>' +
           '</button>'
         ).join('');
       } catch (e) {
@@ -736,37 +841,117 @@ export function renderDashboard(config: AppConfig): string {
       }
     }
 
-    function selectShow(idx) {
+    async function selectShow(idx) {
       const m = (window._searchMatches || [])[idx];
       if (!m) return;
-      selectedImdb = m.id;
-      document.getElementById('imdbInput').value = m.id;
+      selectedShow = m;
+      selectedMeta = null;
       document.querySelectorAll('.result-item').forEach((el, i) => {
         el.classList.toggle('selected', i === idx);
       });
-      showToast('Selecionado: ' + m.name);
+
+      const summary = document.getElementById('selectedSummary');
+      const pickerWrap = document.getElementById('seasonPickerWrap');
+      const select = document.getElementById('seasonSelect');
+      summary.style.display = 'block';
+      summary.innerHTML = 'Carregando temporadas de <strong>' + esc(m.name) + '</strong>...';
+      pickerWrap.style.display = 'none';
+      updateActionLabel();
+
+      try {
+        const res = await fetch('/api/meta/' + encodeURIComponent(m.type) + '/' + encodeURIComponent(m.id));
+        const meta = await res.json();
+        selectedMeta = meta;
+        if (meta.type === 'movie') {
+          summary.innerHTML = '<strong>' + esc(meta.name) + '</strong> (Filme · idioma original: ' + esc(meta.originalLang) + ')';
+          pickerWrap.style.display = 'none';
+        } else {
+          const seasons = meta.seasons || [];
+          summary.innerHTML = '<strong>' + esc(meta.name) + '</strong> (' + seasons.length + (seasons.length === 1 ? ' temporada' : ' temporadas') + ', ' + meta.totalEpisodes + ' episódios · original: ' + esc(meta.originalLang) + ')';
+          if (seasons.length > 0) {
+            let opts = '<option value="all">Todas as temporadas (' + meta.totalEpisodes + ' episódios)</option>';
+            for (const s of seasons) {
+              opts += '<option value="' + s.season + '">Temporada ' + s.season + ' (' + s.episodeCount + (s.episodeCount === 1 ? ' episódio' : ' episódios') + ')</option>';
+            }
+            select.innerHTML = opts;
+            pickerWrap.style.display = 'block';
+          }
+        }
+        updateActionLabel();
+      } catch (e) {
+        summary.innerHTML = '<span class="q-err">Falha ao carregar temporadas: ' + esc(e.message) + '</span>';
+      }
     }
 
-    async function triggerSeason() {
-      const imdbId = document.getElementById('imdbInput').value.trim();
-      const season = Number(document.getElementById('seasonInput').value || 1);
-      if (!imdbId) {
-        showToast('Escolha um título ou informe o ID do IMDb');
+    async function triggerTranslateAll() {
+      const btn = document.getElementById('translateBtn');
+      const q = document.getElementById('qTitle').value.trim();
+      if (!selectedShow && !q) {
+        showToast('Digite o nome de uma série ou filme primeiro');
+        document.getElementById('qTitle').focus();
         return;
       }
-      const res = await fetch('/api/translate/season', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imdbId, season, mediaType: 'series' }),
-      });
-      const data = await res.json();
-      if (data.error) {
-        showToast('Falha ao enfileirar: ' + data.error);
-      } else {
-        const n = data.enqueued ? data.enqueued.length : 0;
-        showToast(n > 0 ? n + ' episódios adicionados à fila' : 'Todos os episódios dessa temporada já estão prontos');
-        refresh();
+
+      btn.disabled = true;
+      try {
+        const payload = selectedShow
+          ? {
+              imdbId: selectedShow.id,
+              mediaType: selectedShow.type,
+              season: selectedShow.type === 'movie'
+                ? 'all'
+                : (document.getElementById('seasonSelect').value === 'all' || !document.getElementById('seasonSelect').value
+                    ? 'all'
+                    : Number(document.getElementById('seasonSelect').value)),
+            }
+          : { query: q, season: 'all' };
+
+        const res = await fetch('/api/translate/show', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) {
+          showToast(data.error || 'Falha ao enfileirar');
+        } else {
+          const n = data.enqueued ? data.enqueued.length : 0;
+          if (n > 0) {
+            showToast(data.showTitle + ': ' + n + (n === 1 ? ' episódio adicionado à fila' : ' episódios adicionados à fila'));
+          } else {
+            showToast(data.showTitle + ': todos os episódios já estão traduzidos');
+          }
+          refresh();
+        }
+      } finally {
+        btn.disabled = false;
       }
+    }
+
+    async function cancelJob(videoId) {
+      await fetch('/api/jobs/' + encodeURIComponent(videoId) + '/cancel', { method: 'POST' });
+      showToast('Cancelado: ' + videoId);
+      refresh();
+    }
+
+    async function cancelAllJobs() {
+      const res = await fetch('/api/jobs/cancel-all', { method: 'POST' });
+      const data = await res.json();
+      const total = (data.cancelledQueued || 0) + (data.cancelledRunning || 0);
+      showToast(total > 0 ? total + ' traduções canceladas' : 'Nada em andamento para cancelar');
+      refresh();
+    }
+
+    async function retryJob(videoId) {
+      await fetch('/api/jobs/' + encodeURIComponent(videoId) + '/retry', { method: 'POST' });
+      showToast('Reenfileirado: ' + videoId);
+      refresh();
+    }
+
+    async function clearInactiveJobs() {
+      await fetch('/api/jobs', { method: 'DELETE' });
+      showToast('Histórico limpo');
+      refresh();
     }
 
     async function deleteSub(videoId) {
@@ -783,12 +968,19 @@ export function renderDashboard(config: AppConfig): string {
 
       const running = jobs.filter(j => j.status === 'running');
       const queued = jobs.filter(j => j.status === 'queued');
+      const errored = jobs.filter(j => j.status === 'error');
+      const inactive = jobs.filter(j => j.status !== 'running' && j.status !== 'queued');
       const timed = subs.filter(s => s.duration_ms != null && s.duration_ms > 0);
       const avgMs = timed.length ? timed.reduce((a, b) => a + b.duration_ms, 0) / timed.length : null;
 
       document.getElementById('mSaved').textContent = String(subs.length);
       document.getElementById('mQueued').textContent = String(queued.length);
       document.getElementById('mAvg').textContent = fmtHuman(avgMs);
+      document.getElementById('mErrors').textContent = String(errored.length);
+      document.getElementById('mErrWrap').style.display = errored.length > 0 ? 'inline' : 'none';
+
+      document.getElementById('cancelAllBtn').style.display = (running.length + queued.length) > 0 ? 'inline-flex' : 'none';
+      document.getElementById('clearJobsBtn').style.display = inactive.length > 0 ? 'inline-flex' : 'none';
 
       // Update Hero Stage
       const statusEl = document.getElementById('stageStatus');
@@ -809,10 +1001,19 @@ export function renderDashboard(config: AppConfig): string {
           : 'Traduzindo agora';
         headline.textContent = (cur.show_title || cur.video_id) + ' ' + parseEpCode(cur.video_id);
         subtitle.textContent = queued.length > 0
-          ? 'Mais ' + queued.length + ' episódios aguardando na fila desta temporada.'
+          ? 'Mais ' + queued.length + ' episódios aguardando na fila.' + (errored.length ? ' (' + errored.length + ' com erro)' : '')
           : 'Traduzindo texto integral do idioma original e salvando no SQLite.';
         timerEl.textContent = fmtClock(elapsed);
         railEl.className = 'stage-rail active';
+      } else if (errored.length > 0) {
+        const lastErr = errored[0];
+        statusEl.className = 'stage-status warn';
+        dotEl.className = 'status-dot';
+        statusText.textContent = errored.length === 1 ? '1 episódio falhou na fila' : errored.length + ' episódios falharam na fila';
+        headline.textContent = (lastErr.show_title || lastErr.video_id) + ' ' + parseEpCode(lastErr.video_id);
+        subtitle.textContent = lastErr.error || 'Erro ao traduzir este episódio. Veja detalhes na fila abaixo.';
+        timerEl.textContent = lastErr.duration_ms ? fmtClock(lastErr.duration_ms) : '00:00';
+        railEl.className = 'stage-rail';
       } else {
         statusEl.className = 'stage-status idle';
         dotEl.className = 'status-dot';
@@ -825,7 +1026,7 @@ export function renderDashboard(config: AppConfig): string {
           timerEl.textContent = last.duration_ms ? fmtClock(last.duration_ms) : fmtClock(0);
         } else {
           headline.textContent = 'Nenhuma legenda traduzida ainda';
-          subtitle.textContent = 'Dê play em qualquer episódio no Stremio ou busque um título ao lado para traduzir a temporada inteira.';
+          subtitle.textContent = 'Dê play em qualquer episódio no Stremio ou digite o nome ao lado para traduzir tudo.';
           timerEl.textContent = '00:00';
         }
         railEl.className = 'stage-rail';
@@ -836,23 +1037,33 @@ export function renderDashboard(config: AppConfig): string {
       document.getElementById('queueCount').textContent = jobs.length ? jobs.length + ' registros' : '';
       if (!jobs.length) {
         queueWrap.className = 'empty-msg';
-        queueWrap.textContent = 'Nenhuma tradução na fila. Quando você abrir um episódio no Stremio ou disparar uma temporada, o progresso aparece aqui ao vivo.';
+        queueWrap.textContent = 'Nenhuma tradução na fila. Quando você abrir um episódio no Stremio ou disparar uma série, o progresso aparece aqui ao vivo.';
       } else {
         queueWrap.className = 'queue-list';
         queueWrap.innerHTML = jobs.map(j => {
           const isRunning = j.status === 'running';
+          const isQueued = j.status === 'queued';
+          const isError = j.status === 'error';
+          const isCancelled = j.status === 'cancelled';
           const elapsed = isRunning && j.started_at ? Math.max(0, now - j.started_at) : j.duration_ms;
           const label = isRunning ? 'Traduzindo'
-            : j.status === 'queued' ? 'Na fila'
-            : j.status === 'done' ? 'Concluído' : 'Falhou';
+            : isQueued ? 'Na fila'
+            : j.status === 'done' ? 'Concluído'
+            : isCancelled ? 'Cancelado' : 'Erro';
+          const actionBtn = (isRunning || isQueued)
+            ? '<button class="btn btn-mini-cancel" onclick="cancelJob(\\'' + esc(j.video_id) + '\\')">Cancelar</button>'
+            : (isError || isCancelled)
+              ? '<button class="btn btn-mini" onclick="retryJob(\\'' + esc(j.video_id) + '\\')">Tentar de novo</button>'
+              : '';
           return '<div class="queue-row">' +
             '<div>' +
               '<div class="q-title">' + esc(j.show_title || j.video_id) + ' ' + esc(parseEpCode(j.video_id)) + '</div>' +
               '<div class="q-sub">' + esc(j.video_id) + '</div>' +
-              (j.error ? '<div class="q-err">' + esc(j.error) + '</div>' : '') +
+              (j.error && isError ? '<div class="q-err">' + esc(j.error) + '</div>' : '') +
             '</div>' +
             '<span class="pill pill-' + esc(j.status) + '">' + label + '</span>' +
             '<span class="timecode' + (isRunning ? ' active' : '') + '">' + (isRunning ? fmtClock(elapsed) : fmtHuman(elapsed)) + '</span>' +
+            '<div>' + actionBtn + '</div>' +
           '</div>';
         }).join('');
       }

@@ -230,11 +230,13 @@ CORE RULES:
     srv: ManagedServer,
     instructions: string,
     userText: string,
-    title: string
+    title: string,
+    signal?: AbortSignal
   ): Promise<string> {
+    if (signal?.aborted) throw new Error("CANCELLED");
     const headers = authHeaders(srv.password);
     const noTimeoutFetch = (url: string, init: RequestInit) => {
-      const req = new Request(url, init);
+      const req = new Request(url, { ...init, signal });
       // @ts-ignore Bun-specific disable idle timeout for long completions
       req.timeout = false;
       return fetch(req);
@@ -253,6 +255,11 @@ CORE RULES:
     if (!sessionId) {
       throw new Error(`OpenCode v2 session.create returned no id: ${JSON.stringify(created)}`);
     }
+
+    const onAbort = () => {
+      fetch(`${srv.url}/api/session/${sessionId}/interrupt`, { method: "POST", headers }).catch(() => {});
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
 
     try {
       // Explicitly select configured model on session (handles external servers too)
@@ -310,6 +317,7 @@ CORE RULES:
       }
       return text;
     } finally {
+      signal?.removeEventListener("abort", onAbort);
       fetch(`${srv.url}/api/session/${sessionId}`, { method: "DELETE", headers }).catch(() => {});
     }
   }
@@ -356,10 +364,16 @@ CORE RULES:
     }
   }
 
-  private async promptOnce(instructions: string, userText: string, title: string): Promise<string> {
+  private async promptOnce(
+    instructions: string,
+    userText: string,
+    title: string,
+    signal?: AbortSignal
+  ): Promise<string> {
+    if (signal?.aborted) throw new Error("CANCELLED");
     const srv = await this.ensureServer();
     if (srv.apiMode === "v2") {
-      return this.promptV2(srv, instructions, userText, title);
+      return this.promptV2(srv, instructions, userText, title, signal);
     }
     return this.promptV1(srv, instructions, userText, title);
   }
@@ -401,6 +415,7 @@ CORE RULES:
     sourceLang: string;
     cues: Cue[];
     glossary: string | null;
+    signal?: AbortSignal;
   }): Promise<TranslationOutput> {
     const allTranslations = new Map<number, string>();
     let extractedGlossary: string | undefined;
@@ -413,6 +428,7 @@ CORE RULES:
 
     let activeGlossary = opts.glossary;
     for (let bi = 0; bi < batches.length; bi++) {
+      if (opts.signal?.aborted) throw new Error("CANCELLED");
       const batch = batches[bi];
       const wantGlossary = !activeGlossary && bi === 0;
       const instructions = this.buildInstructions(
@@ -426,7 +442,8 @@ CORE RULES:
       const raw = await this.promptOnce(
         instructions,
         userPrompt,
-        `sub:${opts.videoId}:b${bi + 1}`
+        `sub:${opts.videoId}:b${bi + 1}`,
+        opts.signal
       );
       const parsed = this.parsePipeResponse(raw);
       for (const [id, text] of parsed.map) {
@@ -440,7 +457,7 @@ CORE RULES:
 
     // Targeted recovery pass if any cues were skipped
     const missing = opts.cues.filter((c) => !allTranslations.has(c.id));
-    if (missing.length > 0 && missing.length <= 80) {
+    if (missing.length > 0 && missing.length <= 80 && !opts.signal?.aborted) {
       console.log(
         `[translator] Recovering ${missing.length} missing cues for ${opts.videoId}...`
       );
@@ -453,7 +470,8 @@ CORE RULES:
       const raw = await this.promptOnce(
         instructions,
         `Translate these ${missing.length} missing subtitle cues into natural, integral ${this.config.targetLang}:\n\n${this.encodeCues(missing)}`,
-        `sub:${opts.videoId}:retry`
+        `sub:${opts.videoId}:retry`,
+        opts.signal
       );
       const parsed = this.parsePipeResponse(raw);
       for (const [id, text] of parsed.map) {

@@ -65,6 +65,12 @@ Copy `.env.example` to `.env` (or pass env vars to Docker Compose):
 - `GET /api/health` — Health check & active config
 - `GET /api/status` — Queue summary, job statuses with `started_at`/`duration_ms`, and cached subtitles
 - `GET /api/search?q=<title>` — Search Cinemeta for IMDb IDs
+- `GET /api/meta/:type/:imdbId` — Get show metadata and validated list of available seasons/episodes
+- `POST /api/translate/show` — Translate an entire series/movie or validated season with 1 call (`{ "query": "Moral Orel" }` or `{ "imdbId": "tt0476922", "season": "all" }`)
 - `POST /api/translate/episode` — Manually trigger `{ "videoId": "tt2321542:1:1", "mediaType": "series" }`
-- `POST /api/translate/season` — Manually enqueue an entire season `{ "imdbId": "tt2321542", "season": 1 }`
+- `POST /api/translate/season` — Manually enqueue a validated season `{ "imdbId": "tt2321542", "season": 1 }`
+- `POST /api/jobs/:videoId/cancel` — Cancel a queued or actively running translation (interrupting OpenCode immediately)
+- `POST /api/jobs/cancel-all` — Cancel all queued and running translations
+- `POST /api/jobs/:videoId/retry` — Retry a failed or cancelled episode
+- `DELETE /api/jobs` — Clear finished/errored/cancelled job history
 - `DELETE /api/subtitles/:videoId` — Remove a cached subtitle to re-translate

@@ -13,6 +13,7 @@ interface QueueItem {
 
 export class TranslationManager {
   private inFlight = new Map<string, Promise<SubtitleRecord>>();
+  private abortControllers = new Map<string, AbortController>();
   private bgQueue: QueueItem[] = [];
   private bgQueuedKeys = new Set<string>();
   private bgActive = 0;
@@ -54,20 +55,106 @@ export class TranslationManager {
     const active = this.inFlight.get(k);
     if (active) return active;
 
-    const promise = this.runEpisodeTranslation(opts).finally(() => {
+    const controller = new AbortController();
+    this.abortControllers.set(k, controller);
+
+    const promise = this.runEpisodeTranslation(opts, controller.signal).finally(() => {
       this.inFlight.delete(k);
+      this.abortControllers.delete(k);
     });
     this.inFlight.set(k, promise);
     return promise;
   }
 
-  private async runEpisodeTranslation(opts: {
-    mediaType: string;
-    videoId: string;
-    filenameHint?: string;
-    skipLocalSyncCheck?: boolean;
-    triggerSeasonPrefetch?: boolean;
-  }): Promise<SubtitleRecord> {
+  cancelJob(videoId: string): { cancelled: boolean; state: "running" | "queued" | "not_found" } {
+    const k = this.key(videoId);
+
+    // 1. Check background queue
+    const qIdx = this.bgQueue.findIndex((item) => item.videoId === videoId);
+    if (qIdx !== -1) {
+      this.bgQueue.splice(qIdx, 1);
+      this.bgQueuedKeys.delete(k);
+      this.db.setJobStatus(videoId, this.config.targetLang, "cancelled", {
+        finishedAt: Date.now(),
+        error: "Cancelado pelo usuário",
+      });
+      console.log(`[queue] Cancelled queued job ${videoId}`);
+      return { cancelled: true, state: "queued" };
+    }
+
+    // 2. Check actively running job
+    const ctrl = this.abortControllers.get(k);
+    if (ctrl) {
+      ctrl.abort();
+      this.db.setJobStatus(videoId, this.config.targetLang, "cancelled", {
+        finishedAt: Date.now(),
+        error: "Cancelado pelo usuário",
+      });
+      console.log(`[queue] Aborted running job ${videoId}`);
+      return { cancelled: true, state: "running" };
+    }
+
+    return { cancelled: false, state: "not_found" };
+  }
+
+  cancelAll(): { cancelledQueued: number; cancelledRunning: number } {
+    const queuedItems = this.bgQueue.splice(0, this.bgQueue.length);
+    for (const item of queuedItems) {
+      this.bgQueuedKeys.delete(this.key(item.videoId));
+      this.db.setJobStatus(item.videoId, this.config.targetLang, "cancelled", {
+        finishedAt: Date.now(),
+        error: "Cancelado pelo usuário",
+      });
+    }
+
+    let cancelledRunning = 0;
+    for (const [k, ctrl] of this.abortControllers.entries()) {
+      const videoId = k.split("|")[0];
+      ctrl.abort();
+      this.db.setJobStatus(videoId, this.config.targetLang, "cancelled", {
+        finishedAt: Date.now(),
+        error: "Cancelado pelo usuário",
+      });
+      cancelledRunning++;
+    }
+
+    console.log(
+      `[queue] Cancelled all jobs (queued=${queuedItems.length}, running=${cancelledRunning})`
+    );
+    return { cancelledQueued: queuedItems.length, cancelledRunning };
+  }
+
+  retryJob(videoId: string, mediaType?: string): boolean {
+    const k = this.key(videoId);
+    if (this.inFlight.has(k) || this.bgQueuedKeys.has(k)) return false;
+    this.db.deleteSubtitle(videoId, this.config.targetLang);
+    const mt = mediaType || (videoId.includes(":") ? "series" : "movie");
+    this.bgQueuedKeys.add(k);
+    this.db.setJobStatus(videoId, this.config.targetLang, "queued", {
+      startedAt: null,
+      finishedAt: null,
+      durationMs: null,
+      error: null,
+    });
+    this.bgQueue.unshift({
+      mediaType: mt,
+      videoId,
+      skipLocalSyncCheck: false,
+    });
+    this.pumpBackground();
+    return true;
+  }
+
+  private async runEpisodeTranslation(
+    opts: {
+      mediaType: string;
+      videoId: string;
+      filenameHint?: string;
+      skipLocalSyncCheck?: boolean;
+      triggerSeasonPrefetch?: boolean;
+    },
+    signal: AbortSignal
+  ): Promise<SubtitleRecord> {
     const t0 = Date.now();
     const { imdbId, season, episode } = parseVideoId(opts.videoId);
     this.db.setJobStatus(opts.videoId, this.config.targetLang, "running", {
@@ -95,6 +182,8 @@ export class TranslationManager {
         error: null,
       });
 
+      if (signal.aborted) throw new Error("CANCELLED");
+
       const existingGlossary = this.db.getGlossary(imdbId, this.config.targetLang);
       const translated = await this.translator.translateEpisode({
         showTitle: source.showTitle,
@@ -102,7 +191,10 @@ export class TranslationManager {
         sourceLang: source.sourceLang,
         cues: source.cues,
         glossary: existingGlossary,
+        signal,
       });
+
+      if (signal.aborted) throw new Error("CANCELLED");
 
       if (translated.glossary && !existingGlossary) {
         this.db.saveGlossary(imdbId, this.config.targetLang, translated.glossary);
@@ -149,6 +241,21 @@ export class TranslationManager {
     } catch (err) {
       const finishedAt = Date.now();
       const durationMs = finishedAt - t0;
+      const isCancelled =
+        signal.aborted ||
+        (err instanceof Error && (err.name === "AbortError" || err.message === "CANCELLED"));
+
+      if (isCancelled) {
+        this.db.setJobStatus(opts.videoId, this.config.targetLang, "cancelled", {
+          startedAt: t0,
+          finishedAt,
+          durationMs,
+          error: "Cancelado pelo usuário",
+        });
+        console.log(`[queue] Cancelled ${opts.videoId} after ${(durationMs / 1000).toFixed(1)}s`);
+        throw new Error("Tradução cancelada pelo usuário.");
+      }
+
       const msg = err instanceof Error ? err.message : String(err);
       this.db.setJobStatus(opts.videoId, this.config.targetLang, "error", {
         startedAt: t0,
@@ -161,24 +268,134 @@ export class TranslationManager {
     }
   }
 
-  async enqueueSeason(mediaType: string, anchorVideoId: string): Promise<string[]> {
+  async enqueueSeason(
+    mediaType: string,
+    anchorVideoId: string,
+    strictValidate = false
+  ): Promise<{ enqueued: string[]; showTitle: string; availableSeasons: number[] }> {
     const { imdbId, season, episode } = parseVideoId(anchorVideoId);
-    if (mediaType === "movie" || season === null) return [];
+    if (mediaType === "movie" || season === null) {
+      return { enqueued: [], showTitle: imdbId, availableSeasons: [] };
+    }
 
     const meta = await getShowMeta(mediaType, imdbId);
+    const availableSeasons = Array.from(new Set(meta.episodes.map((e) => e.season))).sort(
+      (a, b) => a - b
+    );
     const seasonEps = meta.episodes
       .filter((e) => e.season === season)
       .sort((a, b) => a.episode - b.episode);
 
-    if (seasonEps.length === 0) return [];
+    if (seasonEps.length === 0) {
+      if (strictValidate) {
+        const avail = availableSeasons.length
+          ? `Temporadas disponíveis: ${availableSeasons.join(", ")}.`
+          : "Nenhuma temporada encontrada para este título.";
+        throw new Error(`Temporada ${season} não existe em "${meta.name}". ${avail}`);
+      }
+      return { enqueued: [], showTitle: meta.name, availableSeasons };
+    }
 
     // Prioritize episodes after the current episode first, then earlier ones
     const after = seasonEps.filter((e) => episode === null || e.episode > episode);
     const before = seasonEps.filter((e) => episode !== null && e.episode < episode);
     const ordered = [...after, ...before];
 
+    const enqueued = this.enqueueEpisodeList(mediaType, imdbId, meta.name, ordered);
+    return { enqueued, showTitle: meta.name, availableSeasons };
+  }
+
+  async enqueueShow(opts: {
+    mediaType: string;
+    imdbId: string;
+    season?: number | "all";
+  }): Promise<{
+    enqueued: string[];
+    alreadyCached: number;
+    totalEpisodes: number;
+    showTitle: string;
+    availableSeasons: number[];
+  }> {
+    const meta = await getShowMeta(opts.mediaType, opts.imdbId);
+
+    if (opts.mediaType === "movie") {
+      if (this.getCached(opts.imdbId)) {
+        return {
+          enqueued: [],
+          alreadyCached: 1,
+          totalEpisodes: 1,
+          showTitle: meta.name,
+          availableSeasons: [],
+        };
+      }
+      const k = this.key(opts.imdbId);
+      if (!this.inFlight.has(k) && !this.bgQueuedKeys.has(k)) {
+        this.bgQueuedKeys.add(k);
+        this.db.setJobStatus(opts.imdbId, this.config.targetLang, "queued", {
+          showTitle: meta.name,
+          startedAt: null,
+          finishedAt: null,
+          durationMs: null,
+          error: null,
+        });
+        this.bgQueue.push({
+          mediaType: "movie",
+          videoId: opts.imdbId,
+          skipLocalSyncCheck: true,
+        });
+        this.pumpBackground();
+      }
+      return {
+        enqueued: [opts.imdbId],
+        alreadyCached: 0,
+        totalEpisodes: 1,
+        showTitle: meta.name,
+        availableSeasons: [],
+      };
+    }
+
+    const availableSeasons = Array.from(new Set(meta.episodes.map((e) => e.season))).sort(
+      (a, b) => a - b
+    );
+    if (availableSeasons.length === 0) {
+      throw new Error(`Nenhum episódio encontrado para "${meta.name}" (${opts.imdbId}).`);
+    }
+
+    let targetEps = meta.episodes
+      .slice()
+      .sort((a, b) => a.season - b.season || a.episode - b.episode);
+
+    if (opts.season !== undefined && opts.season !== "all") {
+      if (!availableSeasons.includes(opts.season)) {
+        throw new Error(
+          `Temporada ${opts.season} não existe em "${meta.name}". Temporadas disponíveis: ${availableSeasons.join(", ")}.`
+        );
+      }
+      targetEps = targetEps.filter((e) => e.season === opts.season);
+    }
+
+    const alreadyCached = targetEps.filter((e) =>
+      Boolean(this.getCached(`${opts.imdbId}:${e.season}:${e.episode}`))
+    ).length;
+    const enqueued = this.enqueueEpisodeList(opts.mediaType, opts.imdbId, meta.name, targetEps);
+
+    return {
+      enqueued,
+      alreadyCached,
+      totalEpisodes: targetEps.length,
+      showTitle: meta.name,
+      availableSeasons,
+    };
+  }
+
+  private enqueueEpisodeList(
+    mediaType: string,
+    imdbId: string,
+    showTitle: string,
+    episodes: Array<{ season: number; episode: number }>
+  ): string[] {
     const enqueued: string[] = [];
-    for (const ep of ordered) {
+    for (const ep of episodes) {
       const vid = `${imdbId}:${ep.season}:${ep.episode}`;
       const k = this.key(vid);
       if (this.getCached(vid) || this.inFlight.has(k) || this.bgQueuedKeys.has(k)) {
@@ -186,7 +403,7 @@ export class TranslationManager {
       }
       this.bgQueuedKeys.add(k);
       this.db.setJobStatus(vid, this.config.targetLang, "queued", {
-        showTitle: meta.name,
+        showTitle,
         startedAt: null,
         finishedAt: null,
         durationMs: null,
@@ -201,9 +418,7 @@ export class TranslationManager {
     }
 
     if (enqueued.length > 0) {
-      console.log(
-        `[queue] Enqueued ${enqueued.length} remaining episodes of ${meta.name} S${String(season).padStart(2, "0")} in background`
-      );
+      console.log(`[queue] Enqueued ${enqueued.length} episodes of ${showTitle} in background`);
       this.pumpBackground();
     }
     return enqueued;
