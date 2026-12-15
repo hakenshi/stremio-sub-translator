@@ -2,7 +2,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: stremio-sub-redis
-    restart: unless-stopped
+    restart: "no"
     command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "127.0.0.1:6379:6379"
@@ -17,7 +17,7 @@ services:
   stremio-sub-translator:
     build: .
     container_name: stremio-sub-translator
-    restart: unless-stopped
+    restart: "no"
     depends_on:
       redis:
         condition: service_healthy
