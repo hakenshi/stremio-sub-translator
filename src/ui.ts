@@ -2,6 +2,8 @@ import type { AppConfig } from "./config";
 
 export function renderDashboard(config: AppConfig): string {
   const manifestUrl = `${config.publicBaseUrl}/manifest.json`;
+  const stremioInstallUrl = manifestUrl.replace(/^https?:\/\//, "stremio://");
+
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -13,21 +15,26 @@ export function renderDashboard(config: AppConfig): string {
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --rail: #0E1117;
-      --canvas: #131720;
-      --surface: #1A202D;
-      --surface-hover: #212838;
-      --ink: #F1F3F7;
-      --muted: #8A94A8;
-      --subtle: #5C657A;
+      --rail: #0D1017;
+      --canvas: #12161F;
+      --panel: #171C28;
+      --panel-hi: #1F2636;
+      --line: #232A3B;
+      --line-hi: #323B52;
+      --ink: #EFF2F7;
+      --muted: #8C96AC;
+      --subtle: #5D667C;
+
+      /* Strict semantic data-encoding colors */
+      --tok-in: #60A5FA;
+      --tok-out: #34D399;
+      --tok-think: #F2C94C;
       --gold: #F2C94C;
-      --gold-soft: rgba(242, 201, 76, 0.13);
+      --gold-soft: rgba(242, 201, 76, 0.14);
       --ok: #34D399;
-      --ok-soft: rgba(52, 211, 153, 0.13);
+      --ok-soft: rgba(52, 211, 153, 0.14);
       --err: #FB7185;
-      --err-soft: rgba(251, 113, 133, 0.14);
-      --line: #202636;
-      --line-strong: #2E364B;
+      --err-soft: rgba(251, 113, 133, 0.15);
     }
 
     * { box-sizing: border-box; }
@@ -39,19 +46,19 @@ export function renderDashboard(config: AppConfig): string {
       background: var(--canvas);
       color: var(--ink);
       font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-      font-size: 14.5px;
+      font-size: 14px;
       line-height: 1.48;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Full-viewport desktop app shell */
+    /* Full-viewport studio shell */
     .shell {
       display: grid;
-      grid-template-columns: 244px minmax(0, 1fr);
+      grid-template-columns: 232px minmax(0, 1fr);
       min-height: 100vh;
     }
 
-    /* Left Navigation Sidebar */
+    /* Sidebar */
     .sidebar {
       position: sticky;
       top: 0;
@@ -60,158 +67,121 @@ export function renderDashboard(config: AppConfig): string {
       border-right: 1px solid var(--line);
       display: flex;
       flex-direction: column;
-      padding: 20px 14px 16px;
-      gap: 20px;
+      padding: 18px 12px 14px;
+      gap: 18px;
     }
 
-    .brand {
-      padding: 2px 10px;
-    }
-
+    .brand { padding: 4px 10px; }
     .brand-name {
       margin: 0;
-      font-size: 16.5px;
+      font-size: 16px;
       font-weight: 700;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
       display: flex;
       align-items: center;
       gap: 9px;
     }
-
     .brand-mark {
-      width: 10px;
-      height: 10px;
-      border-radius: 3px;
+      width: 9px;
+      height: 9px;
+      border-radius: 2.5px;
       background: var(--gold);
       flex-shrink: 0;
     }
-
     .brand-sub {
       font-size: 12px;
       color: var(--muted);
-      margin-top: 3px;
-      padding-left: 19px;
+      margin-top: 2px;
+      padding-left: 18px;
     }
 
-    .nav {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-
+    .nav { display: flex; flex-direction: column; gap: 2px; }
     .nav-btn {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       width: 100%;
       background: transparent;
       border: 0;
       border-radius: 8px;
-      padding: 9px 11px;
+      padding: 9px 10px;
       color: var(--muted);
       font-family: inherit;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 500;
       cursor: pointer;
       text-align: left;
-      transition: background-color 120ms ease, color 120ms ease;
     }
-
     .nav-btn:hover { background: rgba(255, 255, 255, 0.04); color: var(--ink); }
-    .nav-btn.active { background: var(--surface); color: var(--ink); font-weight: 600; }
+    .nav-btn.active { background: var(--panel); color: var(--ink); font-weight: 600; }
 
-    .nav-left { display: flex; align-items: center; gap: 10px; }
-    .nav-icon { width: 16px; height: 16px; opacity: 0.78; flex-shrink: 0; }
+    .nav-left { display: flex; align-items: center; gap: 9px; }
+    .nav-icon { width: 16px; height: 16px; opacity: 0.72; flex-shrink: 0; }
     .nav-btn.active .nav-icon { opacity: 1; color: var(--gold); }
+    .nav-badges { display: flex; align-items: center; gap: 4px; }
 
-    .nav-badges { display: flex; align-items: center; gap: 5px; }
-
-    .count-pill {
+    .pill-num {
       font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
       padding: 1px 7px;
       border-radius: 999px;
-      background: var(--surface-hover);
+      background: var(--panel-hi);
       color: var(--muted);
       font-variant-numeric: tabular-nums;
     }
-    .count-pill.live { background: var(--gold-soft); color: var(--gold); }
-    .count-pill.err  { background: var(--err-soft); color: var(--err); }
+    .pill-num.live { background: var(--gold-soft); color: var(--gold); }
+    .pill-num.err  { background: var(--err-soft); color: var(--err); }
 
-    .sidebar-spacer { flex: 1; }
+    .spacer { flex: 1; }
 
-    .mini-activity {
+    .mini-box {
       border-top: 1px solid var(--line);
-      padding: 14px 8px 4px;
+      padding: 12px 8px 2px;
     }
-
-    .mini-state {
+    .mini-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
-
-    .mini-dot-wrap { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
-    .mini-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
-    .mini-dot.live { background: var(--gold); animation: pulse 1.6s infinite; }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.35; }
-    }
-
-    .mini-title {
-      font-size: 12.5px;
-      font-weight: 500;
-      color: var(--ink);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .mini-sub {
-      font-size: 11.5px;
-      color: var(--muted);
-      margin-top: 2px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    .mini-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--muted); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+    .dot.live { background: var(--gold); animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .mini-title { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 
     .addon-foot {
       border-top: 1px solid var(--line);
-      padding: 12px 6px 0;
+      padding: 12px 4px 0;
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
-
-    .addon-foot-btn {
+    .foot-btn {
       width: 100%;
-      background: var(--surface);
-      border: 1px solid var(--line-strong);
+      background: var(--panel);
+      border: 1px solid var(--line-hi);
       border-radius: 8px;
-      padding: 8px 10px;
+      padding: 7px 10px;
       color: var(--ink);
       font-family: inherit;
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
+      text-decoration: none;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      transition: border-color 120ms ease;
     }
-    .addon-foot-btn:hover { border-color: var(--gold); }
-    .addon-foot-url {
+    .foot-btn:hover { border-color: var(--gold); }
+    .foot-btn.accent { color: var(--gold); border-color: rgba(242, 201, 76, 0.38); }
+    .foot-url {
       font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--subtle);
       padding: 0 4px;
       overflow: hidden;
@@ -219,39 +189,32 @@ export function renderDashboard(config: AppConfig): string {
       white-space: nowrap;
     }
 
-    /* Right Workspace */
+    /* Main Workspace */
     .workspace {
       display: flex;
       flex-direction: column;
       min-width: 0;
+      height: 100vh;
     }
 
-    /* Sticky Zero-Friction Quick-Add Command Bar */
+    /* Top Quick-Add Bar */
     .quickbar-wrap {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(19, 23, 32, 0.92);
-      backdrop-filter: blur(10px);
+      flex-shrink: 0;
+      background: var(--canvas);
       border-bottom: 1px solid var(--line);
-      padding: 14px 28px;
+      padding: 12px 24px;
     }
 
     .quickbar {
       display: flex;
       align-items: center;
       gap: 10px;
-      background: var(--surface);
-      border: 1px solid var(--line-strong);
-      border-radius: 10px;
-      padding: 5px 6px 5px 14px;
-      transition: border-color 140ms ease;
+      background: var(--panel);
+      border: 1px solid var(--line-hi);
+      border-radius: 9px;
+      padding: 4px 5px 4px 14px;
     }
-
-    .quickbar:focus-within {
-      border-color: var(--gold);
-    }
-
+    .quickbar:focus-within { border-color: var(--gold); }
     .quickbar input {
       flex: 1;
       min-width: 0;
@@ -259,7 +222,7 @@ export function renderDashboard(config: AppConfig): string {
       border: 0;
       color: var(--ink);
       font-family: inherit;
-      font-size: 14.5px;
+      font-size: 14px;
       padding: 7px 0;
     }
     .quickbar input:focus { outline: none; }
@@ -267,56 +230,42 @@ export function renderDashboard(config: AppConfig): string {
 
     .kbd {
       font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--subtle);
-      border: 1px solid var(--line-strong);
-      border-radius: 5px;
+      border: 1px solid var(--line-hi);
+      border-radius: 4px;
       padding: 2px 6px;
       white-space: nowrap;
     }
 
-    /* Instant Preview Drawer right under quickbar */
     .preview-drawer {
       margin-top: 10px;
-      background: var(--surface);
-      border: 1px solid var(--line-strong);
+      background: var(--panel);
+      border: 1px solid var(--line-hi);
       border-radius: 10px;
       padding: 12px 14px;
       display: none;
     }
     .preview-drawer.open { display: block; }
 
-    .preview-resolved {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 14px;
-    }
-
+    .preview-resolved { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
     .preview-poster {
-      width: 44px;
-      height: 64px;
+      width: 42px;
+      height: 62px;
       border-radius: 6px;
       object-fit: cover;
       background: var(--rail);
       border: 1px solid var(--line);
       flex-shrink: 0;
     }
-
     .preview-info { flex: 1; min-width: 200px; }
-    .preview-name { font-weight: 700; font-size: 15px; color: var(--ink); }
+    .preview-name { font-weight: 700; font-size: 15px; }
     .preview-meta { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 
-    .scope-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
-    }
-
+    .scope-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .scope-chip {
       background: var(--canvas);
-      border: 1px solid var(--line-strong);
+      border: 1px solid var(--line-hi);
       border-radius: 6px;
       padding: 4px 10px;
       color: var(--muted);
@@ -326,19 +275,9 @@ export function renderDashboard(config: AppConfig): string {
       cursor: pointer;
     }
     .scope-chip:hover { color: var(--ink); border-color: var(--muted); }
-    .scope-chip.selected {
-      background: var(--gold-soft);
-      border-color: var(--gold);
-      color: var(--gold);
-      font-weight: 600;
-    }
+    .scope-chip.selected { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); font-weight: 600; }
 
-    .search-picks {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 8px;
-    }
-
+    .search-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
     .pick-btn {
       display: flex;
       align-items: center;
@@ -346,7 +285,7 @@ export function renderDashboard(config: AppConfig): string {
       background: var(--canvas);
       border: 1px solid var(--line);
       border-radius: 8px;
-      padding: 8px 10px;
+      padding: 7px 10px;
       color: var(--ink);
       font-family: inherit;
       font-size: 13px;
@@ -354,14 +293,7 @@ export function renderDashboard(config: AppConfig): string {
       cursor: pointer;
     }
     .pick-btn:hover { border-color: var(--gold); }
-    .pick-thumb {
-      width: 28px;
-      height: 40px;
-      border-radius: 4px;
-      object-fit: cover;
-      background: var(--rail);
-      flex-shrink: 0;
-    }
+    .pick-thumb { width: 28px; height: 40px; border-radius: 4px; object-fit: cover; background: var(--rail); flex-shrink: 0; }
     .pick-sub { font-size: 11.5px; color: var(--muted); }
 
     /* Buttons */
@@ -372,166 +304,133 @@ export function renderDashboard(config: AppConfig): string {
       gap: 6px;
       border: 1px solid transparent;
       border-radius: 7px;
-      padding: 8px 14px;
+      padding: 7px 13px;
       font-family: inherit;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
-      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
     }
     .btn:focus-visible, input:focus-visible, select:focus-visible {
       outline: 2px solid var(--gold);
       outline-offset: 2px;
     }
-    .btn-primary { background: var(--gold); color: #12151C; }
+    .btn-primary { background: var(--gold); color: #11141C; }
     .btn-primary:hover { background: #F7D469; }
     .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
-
-    .btn-ghost {
-      background: transparent;
-      border-color: var(--line-strong);
-      color: var(--muted);
-      padding: 6px 11px;
-      font-size: 12.5px;
-    }
+    .btn-ghost { background: transparent; border-color: var(--line-hi); color: var(--muted); padding: 6px 10px; font-size: 12.5px; }
     .btn-ghost:hover { color: var(--ink); border-color: var(--muted); }
-
-    .btn-danger {
-      background: transparent;
-      border-color: rgba(251, 113, 133, 0.32);
-      color: var(--err);
-      padding: 5px 10px;
-      font-size: 12px;
-    }
+    .btn-danger { background: transparent; border-color: rgba(251, 113, 133, 0.32); color: var(--err); padding: 5px 9px; font-size: 12px; }
     .btn-danger:hover { background: var(--err-soft); border-color: var(--err); }
-
-    .btn-xs {
-      background: var(--surface);
-      border-color: var(--line-strong);
-      color: var(--muted);
-      padding: 4px 9px;
-      font-size: 12px;
-      font-weight: 500;
-    }
+    .btn-xs { background: var(--panel); border-color: var(--line-hi); color: var(--muted); padding: 4px 8px; font-size: 12px; font-weight: 500; }
     .btn-xs:hover { color: var(--ink); border-color: var(--muted); }
-    .btn-xs.open { color: var(--gold); border-color: var(--gold); }
 
-    /* Main Content Container */
-    .content {
-      padding: 24px 28px 64px;
+    /* Views container */
+    .views-area {
       flex: 1;
-      min-width: 0;
-    }
-
-    .view { display: none; }
-    .view.active { display: block; }
-
-    .view-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-
-    .view-title {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: -0.025em;
-    }
-
-    .view-sub {
-      font-size: 13px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    /* Active Parallel Grid in Queue */
-    .active-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 12px;
-      margin-bottom: 22px;
-    }
-
-    .active-card {
-      position: relative;
-      background: var(--surface);
-      border: 1px solid var(--line-strong);
-      border-radius: 10px;
-      padding: 14px 16px;
+      min-height: 0;
       overflow: hidden;
-    }
-
-    .active-card::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, var(--gold), transparent);
-      animation: sweep 2s ease-in-out infinite;
-    }
-
-    @keyframes sweep {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(100%); }
-    }
-
-    .ac-top {
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
+    }
+
+    .view {
+      display: none;
+      width: 100%;
+      height: 100%;
+    }
+    .view.active { display: flex; }
+
+    /* -------- QUEUE VIEW: MASTER-DETAIL SPLIT -------- */
+    .queue-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 440px;
+      width: 100%;
+      height: 100%;
+    }
+    .queue-split.no-inspector {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .queue-main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+      overflow-y: auto;
+      padding: 20px 24px 48px;
+    }
+
+    /* Telemetry Strip (visual token ratio + slot utilization) */
+    .telemetry {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 20px;
+      padding: 12px 16px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    .tel-slots {
+      display: flex;
+      align-items: center;
       gap: 10px;
     }
-
-    .ac-ep {
-      font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--gold);
+    .slot-bars { display: flex; gap: 4px; }
+    .slot-pip {
+      width: 7px;
+      height: 18px;
+      border-radius: 3px;
+      background: var(--panel-hi);
     }
+    .slot-pip.busy { background: var(--gold); }
+    .tel-label { font-size: 12.5px; color: var(--muted); }
+    .tel-label strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-    .ac-timer {
-      font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--gold);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .ac-title {
-      font-weight: 600;
-      font-size: 14.5px;
-      margin: 4px 0 6px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .ac-log {
-      font-size: 12px;
+    .tel-ratio { min-width: 180px; }
+    .tel-ratio-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
       color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-bottom: 10px;
+      margin-bottom: 5px;
     }
 
-    .ac-actions { display: flex; align-items: center; gap: 6px; }
+    /* Proportional Stacked Token Bar */
+    .tok-bar {
+      display: flex;
+      height: 6px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--panel-hi);
+      gap: 1px;
+    }
+    .tok-bar.lg { height: 9px; }
+    .tb-in    { background: var(--tok-in); }
+    .tb-out   { background: var(--tok-out); }
+    .tb-think { background: var(--tok-think); }
 
-    /* Segmented Filter */
+    .tok-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .lg-item { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+    .lg-dot { width: 7px; height: 7px; border-radius: 2px; flex-shrink: 0; }
+
+    .view-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
     .seg {
       display: inline-flex;
       background: var(--rail);
@@ -540,7 +439,6 @@ export function renderDashboard(config: AppConfig): string {
       padding: 3px;
       gap: 2px;
     }
-
     .seg-btn {
       background: transparent;
       border: 0;
@@ -553,166 +451,300 @@ export function renderDashboard(config: AppConfig): string {
       cursor: pointer;
     }
     .seg-btn:hover { color: var(--ink); }
-    .seg-btn.active { background: var(--surface); color: var(--ink); font-weight: 600; }
+    .seg-btn.active { background: var(--panel-hi); color: var(--ink); font-weight: 600; }
 
-    /* Queue Table Rows + Expandable Logs */
-    .list-wrap {
-      border-top: 1px solid var(--line);
-      margin-top: 14px;
-    }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-    .job-item {
-      border-bottom: 1px solid var(--line);
-    }
-
-    .job-row {
+    /* Crisp Aligned Data Table for Queue */
+    .q-table-head, .q-row {
       display: grid;
-      grid-template-columns: 76px minmax(0, 1fr) auto auto auto;
+      grid-template-columns: 72px minmax(0, 1.5fr) 136px 94px 66px 82px;
       align-items: center;
       gap: 12px;
-      padding: 10px 6px;
-      transition: background-color 100ms ease;
+      padding: 0 12px;
     }
-    .job-row:hover { background: rgba(255, 255, 255, 0.02); }
 
-    .ep-code {
+    .q-table-head {
+      height: 32px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--subtle);
+      border-bottom: 1px solid var(--line);
+    }
+    .q-table-head .num { text-align: right; }
+
+    .q-row {
+      position: relative;
+      min-height: 54px;
+      padding-top: 9px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+      border-radius: 0;
+    }
+    .q-row:hover { background: rgba(255, 255, 255, 0.025); }
+    .q-row.selected { background: var(--panel); box-shadow: inset 2px 0 0 var(--gold); }
+
+    .q-row.running::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      animation: sweep 2.1s ease-in-out infinite;
+    }
+    @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+    .ep-tag {
       font-family: "JetBrains Mono", ui-monospace, monospace;
       font-size: 12.5px;
       font-weight: 600;
       color: var(--muted);
     }
-    .ep-code.gold { color: var(--gold); }
+    .ep-tag.gold { color: var(--gold); }
 
-    .job-main { min-width: 0; }
-    .job-name {
-      font-weight: 500;
+    .q-info { min-width: 0; }
+    .q-title {
+      font-weight: 600;
+      font-size: 13.5px;
       color: var(--ink);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .job-lastlog {
+    .q-step {
       font-size: 12px;
       color: var(--muted);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      margin-top: 1px;
     }
-    .job-err {
-      font-size: 12px;
-      color: var(--err);
-      margin-top: 2px;
-      word-break: break-word;
+    .q-step.err { color: var(--err); }
+
+    .q-tok-cell { display: flex; flex-direction: column; gap: 4px; }
+    .q-tok-num {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      justify-content: space-between;
     }
 
-    .pill {
+    .status-badge {
       display: inline-flex;
       align-items: center;
-      padding: 2px 9px;
-      border-radius: 999px;
-      font-size: 11.5px;
+      gap: 6px;
+      font-size: 12px;
       font-weight: 600;
     }
-    .pill-running   { background: var(--gold-soft); color: var(--gold); }
-    .pill-queued    { background: var(--surface); color: var(--muted); }
-    .pill-done      { background: var(--ok-soft); color: var(--ok); }
-    .pill-error     { background: var(--err-soft); color: var(--err); }
-    .pill-cancelled { background: var(--surface); color: var(--subtle); }
+    .s-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .st-running   { color: var(--gold); }
+    .st-running .s-dot { background: var(--gold); animation: pulse 1.4s infinite; }
+    .st-queued    { color: var(--muted); }
+    .st-queued .s-dot { background: var(--subtle); }
+    .st-done      { color: var(--ok); }
+    .st-done .s-dot { background: var(--ok); }
+    .st-error     { color: var(--err); }
+    .st-error .s-dot { background: var(--err); }
+    .st-cancelled { color: var(--subtle); }
+    .st-cancelled .s-dot { background: var(--subtle); }
 
-    .mono-time {
+    .mono-num {
       font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 12px;
+      font-size: 12.5px;
       font-variant-numeric: tabular-nums;
       color: var(--muted);
-      min-width: 58px;
       text-align: right;
     }
-    .mono-time.live { color: var(--gold); font-weight: 600; }
-    .tok-badge {
-      font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 11px;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-    .tok-badge span { color: var(--subtle); }
+    .mono-num.live { color: var(--gold); font-weight: 600; }
 
-    .row-actions { display: flex; align-items: center; gap: 6px; }
+    .q-act { display: flex; justify-content: flex-end; }
 
-    /* Expandable Per-Job Log Drawer */
-    .log-box {
-      margin: 0 6px 12px 88px;
+    /* -------- RIGHT INSPECTOR PANE -------- */
+    .inspector {
+      border-left: 1px solid var(--line);
       background: var(--rail);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 11.5px;
-      line-height: 1.55;
-      color: var(--muted);
-      max-height: 320px;
+      height: 100%;
       overflow-y: auto;
+      padding: 20px 20px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
     }
+    .queue-split.no-inspector .inspector { display: none; }
 
-    .req-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 10px;
-      font-size: 11px;
+    .insp-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 14px;
       border-bottom: 1px solid var(--line);
     }
-    .req-table th, .req-table td {
-      text-align: right;
-      padding: 4px 6px;
-      border-bottom: 1px solid #181d29;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .req-table th:first-child, .req-table td:first-child { text-align: left; }
-    .req-table th { color: var(--subtle); font-weight: 500; }
-    .req-table td { color: var(--ink); }
-    .req-table td.dim { color: var(--muted); }
-    .req-table td.gold { color: var(--gold); font-weight: 600; }
-    .req-table td.warn { color: var(--err); font-weight: 600; }
-
-    .reason-btn {
-      background: transparent;
-      border: 1px solid var(--line-strong);
-      border-radius: 5px;
-      padding: 2px 7px;
+    .insp-title { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+    .insp-sub {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
       color: var(--muted);
-      font-family: inherit;
-      font-size: 10.5px;
-      cursor: pointer;
+      margin-top: 3px;
     }
-    .reason-btn:hover, .reason-btn.open { color: var(--gold); border-color: var(--gold); }
 
-    .reason-box {
-      margin: 6px 0 8px;
-      padding: 9px 11px;
-      background: #0a0d12;
-      border-left: 2px solid var(--gold);
-      border-radius: 6px;
-      color: #c5ccd9;
+    .insp-section-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .tok-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 13px 14px;
+    }
+
+    .tok-numbers {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 11px;
+    }
+    .tn-box { display: flex; flex-direction: column; gap: 2px; }
+    .tn-lbl { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+    .tn-val {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 15px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+    .tn-pct { font-size: 11px; color: var(--subtle); font-family: "JetBrains Mono", ui-monospace, monospace; }
+
+    /* Per-Request Batch Cards inside Inspector */
+    .req-list { display: flex; flex-direction: column; gap: 8px; }
+    .req-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .req-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .req-label { font-weight: 600; font-size: 13px; color: var(--ink); }
+    .req-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .req-meta .warn { color: var(--err); font-weight: 600; }
+
+    .req-stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 8px;
       font-family: "JetBrains Mono", ui-monospace, monospace;
       font-size: 11px;
-      line-height: 1.55;
+    }
+    .rs-item { display: flex; flex-direction: column; }
+    .rs-k { color: var(--subtle); font-size: 10px; }
+    .rs-v { color: var(--ink); font-weight: 500; }
+    .rs-v.gold { color: var(--gold); font-weight: 600; }
+
+    .reason-toggle {
+      margin-top: 8px;
+      width: 100%;
+      background: var(--canvas);
+      border: 1px solid var(--line-hi);
+      border-radius: 6px;
+      padding: 5px 9px;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .reason-toggle:hover, .reason-toggle.open { color: var(--gold); border-color: var(--gold); }
+
+    .reason-body {
+      margin-top: 8px;
+      padding: 10px 12px;
+      background: var(--canvas);
+      border-left: 2px solid var(--gold);
+      border-radius: 6px;
+      color: #CBD2DF;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11.5px;
+      line-height: 1.6;
       white-space: pre-wrap;
       word-break: break-word;
-      max-height: 220px;
+      max-height: 240px;
       overflow-y: auto;
-      text-align: left;
     }
 
-    .log-line { display: flex; gap: 10px; }
-    .log-ts { color: var(--subtle); flex-shrink: 0; }
-    .log-msg { color: var(--ink); word-break: break-word; }
-    .log-msg.is-err { color: var(--err); }
+    /* Reverse-chronological Event Feed inside Inspector */
+    .feed {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+    .feed-item {
+      display: grid;
+      grid-template-columns: 60px minmax(0, 1fr);
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: var(--panel);
+    }
+    .feed-ts { color: var(--subtle); }
+    .feed-msg { color: var(--ink); word-break: break-word; }
+    .feed-msg.err { color: var(--err); }
 
-    /* Library View (Show Groups with Posters) */
+    /* -------- LIBRARY VIEW -------- */
+    .scroll-pane {
+      width: 100%;
+      height: 100%;
+      overflow-y: auto;
+      padding: 22px 26px 56px;
+    }
+
+    .lib-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .page-title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.025em; }
+    .page-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
     .lib-filter {
       width: 260px;
-      background: var(--surface);
-      border: 1px solid var(--line-strong);
+      background: var(--panel);
+      border: 1px solid var(--line-hi);
       border-radius: 8px;
       padding: 7px 11px;
       color: var(--ink);
@@ -720,77 +752,117 @@ export function renderDashboard(config: AppConfig): string {
       font-size: 13.5px;
     }
 
-    .show-section {
+    .show-dossier {
       display: grid;
-      grid-template-columns: 78px minmax(0, 1fr);
-      gap: 18px;
-      padding: 20px 0;
+      grid-template-columns: 92px minmax(0, 1fr);
+      gap: 20px;
+      padding: 22px 0;
       border-top: 1px solid var(--line);
       align-items: start;
     }
 
-    .show-poster {
-      width: 78px;
-      height: 114px;
+    .dossier-poster {
+      width: 92px;
+      height: 136px;
       border-radius: 8px;
       object-fit: cover;
-      background: var(--surface);
+      background: var(--panel);
       border: 1px solid var(--line);
     }
 
-    .show-head {
+    .dossier-top {
       display: flex;
       flex-wrap: wrap;
-      align-items: baseline;
+      align-items: flex-start;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .dossier-title { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+
+    .dossier-kpis {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-top: 5px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .dossier-kpis strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    .season-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 14px 0 6px;
     }
 
-    .show-title {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-
-    .show-stats { font-size: 12.5px; color: var(--muted); }
-
-    .ep-list { display: flex; flex-direction: column; gap: 2px; }
-
-    .ep-row {
+    .ep-table-head, .ep-row {
       display: grid;
-      grid-template-columns: 72px minmax(0, 1fr) auto auto;
+      grid-template-columns: 64px 116px 76px 130px 68px 156px;
       align-items: center;
       gap: 12px;
-      padding: 7px 10px;
-      border-radius: 7px;
+      padding: 0 10px;
     }
-    .ep-row:hover { background: var(--surface); }
 
-    .ep-meta { font-size: 13px; color: var(--muted); }
+    .ep-table-head {
+      height: 26px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--subtle);
+      border-bottom: 1px solid var(--line);
+    }
+    .ep-table-head .num { text-align: right; }
 
-    .ep-links { display: flex; align-items: center; gap: 6px; }
-    .ep-links a {
-      color: var(--ink);
+    .ep-row {
+      min-height: 40px;
+      padding-top: 6px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(35, 42, 59, 0.55);
+      border-radius: 6px;
+    }
+    .ep-row:hover { background: var(--panel); }
+
+    .src-tag {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 2px 7px;
+      width: fit-content;
+    }
+
+    .ep-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+    .ep-watch {
+      color: var(--gold);
       text-decoration: none;
       font-size: 12.5px;
-      font-weight: 500;
+      font-weight: 600;
       padding: 4px 8px;
       border-radius: 6px;
     }
-    .ep-links a:hover { background: var(--surface-hover); color: var(--gold); }
+    .ep-watch:hover { background: var(--gold-soft); }
+    .ep-srt {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 12px;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+    .ep-srt:hover { color: var(--ink); background: var(--panel-hi); }
 
-    /* Settings View */
+    /* -------- SETTINGS VIEW -------- */
     .settings-grid {
       max-width: 680px;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 18px;
       border-top: 1px solid var(--line);
       padding-top: 20px;
     }
-
     .setting-row {
       display: grid;
       grid-template-columns: 220px minmax(0, 1fr);
@@ -799,70 +871,56 @@ export function renderDashboard(config: AppConfig): string {
       padding-bottom: 18px;
       border-bottom: 1px solid var(--line);
     }
-
-    .setting-label { font-weight: 600; font-size: 14px; color: var(--ink); }
+    .setting-label { font-weight: 600; font-size: 14px; }
     .setting-help { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
-
     .field {
       width: 100%;
-      background: var(--surface);
-      border: 1px solid var(--line-strong);
+      background: var(--panel);
+      border: 1px solid var(--line-hi);
       border-radius: 8px;
       padding: 8px 11px;
       color: var(--ink);
       font-family: inherit;
       font-size: 13.5px;
     }
-
-    .concurrency-picker {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
+    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
     .num-chip {
-      width: 38px;
-      height: 36px;
+      min-width: 40px;
+      height: 35px;
+      padding: 0 10px;
       border-radius: 7px;
-      background: var(--surface);
-      border: 1px solid var(--line-strong);
+      background: var(--panel);
+      border: 1px solid var(--line-hi);
       color: var(--muted);
       font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
     }
     .num-chip:hover { color: var(--ink); border-color: var(--muted); }
     .num-chip.active { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
 
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      cursor: pointer;
-      font-size: 13.5px;
-      color: var(--ink);
-    }
-    .toggle-row input { width: 17px; height: 17px; accent-color: var(--gold); cursor: pointer; }
+    .toggle-row { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13.5px; }
+    .toggle-row input { width: 16px; height: 16px; accent-color: var(--gold); cursor: pointer; }
 
     .empty {
-      padding: 28px 4px;
+      padding: 32px 6px;
       color: var(--muted);
       font-size: 14px;
-      max-width: 56ch;
+      max-width: 54ch;
     }
 
     .toast {
       position: fixed;
-      right: 22px;
-      bottom: 22px;
-      z-index: 50;
-      background: var(--surface-hover);
+      right: 20px;
+      bottom: 20px;
+      z-index: 60;
+      background: var(--panel-hi);
       border: 1px solid var(--gold);
       color: var(--ink);
       padding: 10px 16px;
       border-radius: 9px;
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 500;
       opacity: 0;
       pointer-events: none;
@@ -871,29 +929,31 @@ export function renderDashboard(config: AppConfig): string {
     }
     .toast.show { opacity: 1; transform: translateY(0); }
 
-    @media (max-width: 820px) {
+    @media (max-width: 1120px) {
+      .queue-split { grid-template-columns: minmax(0, 1fr) 360px; }
+      .q-table-head, .q-row { grid-template-columns: 66px minmax(0, 1fr) 90px 64px 76px; }
+      .q-table-head .col-tok, .q-row .q-tok-cell { display: none; }
+    }
+
+    @media (max-width: 860px) {
       .shell { grid-template-columns: 1fr; }
-      .sidebar {
-        position: static;
-        height: auto;
-        border-right: 0;
-        border-bottom: 1px solid var(--line);
-        padding: 14px 16px;
-        gap: 12px;
-      }
+      .workspace { height: auto; min-height: 100vh; }
+      .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; gap: 10px; }
       .nav { flex-direction: row; overflow-x: auto; }
       .nav-btn { width: auto; }
-      .sidebar-spacer, .mini-activity, .addon-foot { display: none; }
-      .quickbar-wrap, .content { padding-left: 16px; padding-right: 16px; }
+      .spacer, .mini-box, .addon-foot { display: none; }
+      .queue-split { grid-template-columns: 1fr; height: auto; }
+      .inspector { border-left: 0; border-top: 1px solid var(--line); height: auto; }
+      .telemetry { grid-template-columns: 1fr; gap: 12px; }
+      .ep-table-head { display: none; }
+      .ep-row { grid-template-columns: 62px minmax(0, 1fr) auto; }
+      .ep-row .col-hide-sm { display: none; }
       .setting-row { grid-template-columns: 1fr; gap: 8px; }
-      .log-box { margin-left: 6px; }
-      .show-section { grid-template-columns: 56px minmax(0, 1fr); }
-      .show-poster { width: 56px; height: 82px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .mini-dot.live, .active-card::after { animation: none; }
-      .toast, .btn, .nav-btn, .job-row { transition: none; }
+      .dot.live, .st-running .s-dot, .q-row.running::after { animation: none; }
+      .toast { transition: none; }
     }
   </style>
 </head>
@@ -902,18 +962,18 @@ export function renderDashboard(config: AppConfig): string {
     <aside class="sidebar">
       <div class="brand">
         <h1 class="brand-name"><span class="brand-mark"></span>Cabine de Legendas</h1>
-        <div class="brand-sub" id="sideLang">Stremio · ${config.targetLang}</div>
+        <div class="brand-sub" id="sideLang">Stremio (${config.targetLang})</div>
       </div>
 
-      <nav class="nav" aria-label="Navegação principal">
+      <nav class="nav" aria-label="Navegação">
         <button class="nav-btn active" data-tab="queue" onclick="switchTab('queue')">
           <span class="nav-left">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="15" r="3"/></svg>
             Fila
           </span>
           <span class="nav-badges">
-            <span class="count-pill" id="navQueueCount">0</span>
-            <span class="count-pill err" id="navErrCount" style="display:none;">0</span>
+            <span class="pill-num" id="navQueueCount">0</span>
+            <span class="pill-num err" id="navErrCount" style="display:none;">0</span>
           </span>
         </button>
 
@@ -923,7 +983,7 @@ export function renderDashboard(config: AppConfig): string {
             Biblioteca
           </span>
           <span class="nav-badges">
-            <span class="count-pill" id="navLibCount">0</span>
+            <span class="pill-num" id="navLibCount">0</span>
           </span>
         </button>
 
@@ -935,27 +995,27 @@ export function renderDashboard(config: AppConfig): string {
         </button>
       </nav>
 
-      <div class="sidebar-spacer"></div>
+      <div class="spacer"></div>
 
-      <div class="mini-activity">
-        <div class="mini-state">
-          <span class="mini-dot-wrap"><span class="mini-dot" id="miniDot"></span><span id="miniStateText">Ocioso</span></span>
-          <span class="mono-time" id="miniTimer"></span>
+      <div class="mini-box">
+        <div class="mini-head">
+          <span class="mini-state"><span class="dot" id="miniDot"></span><span id="miniStateText">Pronto</span></span>
+          <span class="mono-num" id="miniTimer"></span>
         </div>
-        <div class="mini-title" id="miniTitle">Ouvindo Stremio</div>
-        <div class="mini-sub" id="miniSub">Média —</div>
+        <div class="mini-title" id="miniTitle">Aguardando link</div>
+        <div class="mini-sub" id="miniSub">0 salvas</div>
       </div>
 
       <div class="addon-foot">
-        <a class="addon-foot-btn" style="text-decoration:none;border-color:rgba(242,201,76,0.45);color:var(--gold);" href="${manifestUrl.replace(/^https?:\/\//, "stremio://")}">
+        <a class="foot-btn accent" href="${stremioInstallUrl}">
           <span>Instalar no Stremio</span>
           <span class="kbd">1 clique</span>
         </a>
-        <button class="addon-foot-btn" onclick="copyManifest()">
+        <button class="foot-btn" onclick="copyManifest()">
           <span>Copiar link do addon</span>
           <span class="kbd">copiar</span>
         </button>
-        <div class="addon-foot-url" id="manifestUrl">${manifestUrl}</div>
+        <div class="foot-url" id="manifestUrl">${manifestUrl}</div>
       </div>
     </aside>
 
@@ -969,132 +1029,154 @@ export function renderDashboard(config: AppConfig): string {
         <div class="preview-drawer" id="previewDrawer"></div>
       </div>
 
-      <main class="content">
-        <!-- VIEW: QUEUE -->
+      <div class="views-area">
+        <!-- VIEW: QUEUE (MASTER-DETAIL) -->
         <section class="view active" id="view-queue">
-          <div class="view-head">
-            <div>
-              <h2 class="view-title">Fila de tradução</h2>
-              <div class="view-sub" id="queueSummary">Acompanhe os episódios sendo traduzidos e abra os logs ao vivo.</div>
-            </div>
-            <div class="toolbar">
-              <div class="seg" role="tablist">
-                <button class="seg-btn active" data-filter="active" onclick="setQueueFilter('active')">Ativos</button>
-                <button class="seg-btn" data-filter="error" onclick="setQueueFilter('error')">Erros</button>
-                <button class="seg-btn" data-filter="done" onclick="setQueueFilter('done')">Concluídos</button>
-                <button class="seg-btn" data-filter="all" onclick="setQueueFilter('all')">Todos</button>
+          <div class="queue-split no-inspector" id="queueSplit">
+            <div class="queue-main">
+              <div class="telemetry" id="telemetryStrip">
+                <div class="tel-slots">
+                  <div class="slot-bars" id="slotPips"></div>
+                  <div class="tel-label"><strong id="telActive">0/4</strong> ativos</div>
+                </div>
+                <div class="tel-ratio">
+                  <div class="tel-ratio-top">
+                    <span>Proporção de tokens (sessão atual)</span>
+                    <span class="mono-num" id="telTokTotal">0</span>
+                  </div>
+                  <div class="tok-bar" id="telTokBar"></div>
+                </div>
+                <div class="tok-legend" id="telLegend">
+                  <span class="lg-item"><span class="lg-dot tb-in"></span>Input <strong id="lgIn">0</strong></span>
+                  <span class="lg-item"><span class="lg-dot tb-out"></span>Output <strong id="lgOut">0</strong></span>
+                  <span class="lg-item"><span class="lg-dot tb-think"></span>Think <strong id="lgThink">0</strong></span>
+                </div>
               </div>
-              <button class="btn btn-ghost" id="retryErrorsBtn" style="display:none;" onclick="retryAllErrors()">Reenfileirar erros</button>
-              <button class="btn btn-danger" id="cancelAllBtn" style="display:none;" onclick="cancelAllJobs()">Cancelar tudo</button>
-              <button class="btn btn-ghost" id="clearJobsBtn" style="display:none;" onclick="clearInactiveJobs()">Limpar histórico</button>
-            </div>
-          </div>
 
-          <div class="active-grid" id="activeGrid" style="display:none;"></div>
-          <div id="queueListWrap"></div>
+              <div class="view-bar">
+                <div class="seg" role="tablist">
+                  <button class="seg-btn active" data-filter="active" onclick="setQueueFilter('active')">Ativos</button>
+                  <button class="seg-btn" data-filter="error" onclick="setQueueFilter('error')">Erros</button>
+                  <button class="seg-btn" data-filter="done" onclick="setQueueFilter('done')">Prontos</button>
+                  <button class="seg-btn" data-filter="all" onclick="setQueueFilter('all')">Todos</button>
+                </div>
+                <div class="toolbar">
+                  <button class="btn btn-ghost" id="retryErrorsBtn" style="display:none;" onclick="retryAllErrors()">Reenfileirar erros</button>
+                  <button class="btn btn-danger" id="cancelAllBtn" style="display:none;" onclick="cancelAllJobs()">Cancelar tudo</button>
+                  <button class="btn btn-ghost" id="clearJobsBtn" style="display:none;" onclick="clearInactiveJobs()">Limpar histórico</button>
+                </div>
+              </div>
+
+              <div id="queueListWrap"></div>
+            </div>
+
+            <aside class="inspector" id="inspectorPane" aria-label="Detalhes do episódio"></aside>
+          </div>
         </section>
 
         <!-- VIEW: LIBRARY -->
         <section class="view" id="view-library">
-          <div class="view-head">
-            <div>
-              <h2 class="view-title">Biblioteca traduzida</h2>
-              <div class="view-sub" id="libSummary">Legendas salvas no SQLite e servidas automaticamente no Stremio.</div>
-            </div>
-            <div class="toolbar">
+          <div class="scroll-pane">
+            <div class="lib-head">
+              <div>
+                <h2 class="page-title">Biblioteca traduzida</h2>
+                <div class="page-sub" id="libSummary">Legendas salvas no SQLite e servidas no Stremio.</div>
+              </div>
               <input class="lib-filter" id="libFilter" placeholder="Filtrar série ou episódio..." oninput="renderLibrary()" />
             </div>
+            <div id="libraryWrap"></div>
           </div>
-          <div id="libraryWrap"></div>
         </section>
 
         <!-- VIEW: SETTINGS -->
         <section class="view" id="view-settings">
-          <div class="view-head">
-            <div>
-              <h2 class="view-title">Configurações</h2>
-              <div class="view-sub">Salvas no SQLite e aplicadas imediatamente sem reiniciar o servidor.</div>
-            </div>
-          </div>
-
-          <div class="settings-grid">
-            <div class="setting-row">
+          <div class="scroll-pane">
+            <div class="lib-head">
               <div>
-                <div class="setting-label">Traduções simultâneas</div>
-                <div class="setting-help">Quantos episódios traduzir em paralelo na fila (padrão: 4).</div>
-              </div>
-              <div class="concurrency-picker" id="concurrencyPicker"></div>
-            </div>
-
-            <div class="setting-row">
-              <div>
-                <div class="setting-label">Falas por lote (request)</div>
-                <div class="setting-help">Quantas falas enviar por chamada ao modelo (padrão: 160 para não estourar o limite de saída).</div>
-              </div>
-              <div class="concurrency-picker" id="batchSizePicker"></div>
-            </div>
-
-            <div class="setting-row">
-              <div>
-                <div class="setting-label">Modelo do OpenCode</div>
-                <div class="setting-help">Modelo usado nas traduções em texto integral.</div>
-              </div>
-              <div style="display:flex; flex-direction:column; gap:8px;">
-                <select class="field" id="cfgModelSelect" onchange="onModelSelect()"></select>
-                <input class="field" id="cfgModelCustom" placeholder="provider/model (ex: opencode/deepseek-v4.1-flash-free)" />
+                <h2 class="page-title">Configurações</h2>
+                <div class="page-sub">Salvas no SQLite e aplicadas na hora sem reiniciar.</div>
               </div>
             </div>
 
-            <div class="setting-row">
-              <div>
-                <div class="setting-label">Idioma das legendas</div>
-                <div class="setting-help">Idioma final gerado para o Stremio.</div>
+            <div class="settings-grid">
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Traduções simultâneas</div>
+                  <div class="setting-help">Quantos episódios traduzir em paralelo na fila.</div>
+                </div>
+                <div class="chip-group" id="concurrencyPicker"></div>
               </div>
-              <select class="field" id="cfgLang">
-                <option value="pt-BR">Português (Brasil) — pt-BR</option>
-                <option value="pt-PT">Português (Portugal) — pt-PT</option>
-                <option value="es">Espanhol — es</option>
-                <option value="en">Inglês — en</option>
-                <option value="fr">Francês — fr</option>
-              </select>
-            </div>
 
-            <div class="setting-row">
-              <div>
-                <div class="setting-label">Preferências de tradução</div>
-                <div class="setting-help">Como o texto integral é adaptado e disparado.</div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Falas por lote (request)</div>
+                  <div class="setting-help">Quantas falas enviar por chamada ao modelo (160 evita estourar o limite de saída).</div>
+                </div>
+                <div class="chip-group" id="batchSizePicker"></div>
               </div>
-              <div style="display:flex; flex-direction:column; gap:10px;">
-                <label class="toggle-row">
-                  <input type="checkbox" id="cfgHonorifics" />
-                  Remover honoríficos japoneses (-san, -chan, -kun, -senpai)
-                </label>
-                <label class="toggle-row">
-                  <input type="checkbox" id="cfgAutoOnPlay" />
-                  Traduzir automaticamente ao dar play no Stremio (desligado = só traduz o que você colar aqui)
-                </label>
-                <label class="toggle-row">
-                  <input type="checkbox" id="cfgPrefetch" />
-                  Quando automático estiver ligado, pré-traduzir o resto da temporada
-                </label>
-              </div>
-            </div>
 
-            <div class="setting-row">
-              <div>
-                <div class="setting-label">Servidor local do Stremio</div>
-                <div class="setting-help">Usado para sincronia automática e extração de legendas embutidas em MKV.</div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Modelo do OpenCode</div>
+                  <div class="setting-help">Modelo usado nas traduções em texto integral.</div>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                  <select class="field" id="cfgModelSelect" onchange="onModelSelect()"></select>
+                  <input class="field" id="cfgModelCustom" placeholder="provider/model" />
+                </div>
               </div>
-              <input class="field" id="cfgStremioUrl" placeholder="http://127.0.0.1:11470" />
-            </div>
 
-            <div style="display:flex; align-items:center; gap:12px;">
-              <button class="btn btn-primary" onclick="saveSettings()">Salvar configurações</button>
-              <span class="view-sub" id="settingsSavedHint"></span>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Idioma das legendas</div>
+                  <div class="setting-help">Idioma final gerado para o Stremio.</div>
+                </div>
+                <select class="field" id="cfgLang">
+                  <option value="pt-BR">Português (Brasil)</option>
+                  <option value="pt-PT">Português (Portugal)</option>
+                  <option value="es">Espanhol</option>
+                  <option value="en">Inglês</option>
+                  <option value="fr">Francês</option>
+                </select>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Comportamento</div>
+                  <div class="setting-help">Regras de adaptação e disparo.</div>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:10px;">
+                  <label class="toggle-row">
+                    <input type="checkbox" id="cfgHonorifics" />
+                    Remover honoríficos japoneses (-san, -chan, -kun, -senpai)
+                  </label>
+                  <label class="toggle-row">
+                    <input type="checkbox" id="cfgAutoOnPlay" />
+                    Traduzir automaticamente ao dar play no Stremio (desligado = só o que você colar aqui)
+                  </label>
+                  <label class="toggle-row">
+                    <input type="checkbox" id="cfgPrefetch" />
+                    Quando automático estiver ligado, pré-traduzir o resto da temporada
+                  </label>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Servidor local do Stremio</div>
+                  <div class="setting-help">Usado para extrair legendas embutidas via Torrentio quando o OpenSubtitles falha.</div>
+                </div>
+                <input class="field" id="cfgStremioUrl" placeholder="http://127.0.0.1:11470" />
+              </div>
+
+              <div style="display:flex; align-items:center; gap:12px;">
+                <button class="btn btn-primary" onclick="saveSettings()">Salvar configurações</button>
+                <span class="page-sub" id="settingsSavedHint"></span>
+              </div>
             </div>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   </div>
 
@@ -1105,9 +1187,10 @@ export function renderDashboard(config: AppConfig): string {
     let clockOffsetMs = 0;
     let activeTab = 'queue';
     let queueFilter = 'active';
-    let openLogIds = new Set();
+    let selectedJobId = null;
     let openReasonKeys = new Set();
-    let lastQueueRenderSig = '';
+    let lastListSig = '';
+    let lastInspSig = '';
 
     // Quick-add state
     let resolvedMeta = null;
@@ -1148,16 +1231,6 @@ export function renderDashboard(config: AppConfig): string {
       return String(n);
     }
 
-    function fmtTokenLine(obj) {
-      const inp = Number(obj?.input_tokens || 0);
-      const out = Number(obj?.output_tokens || 0);
-      const rea = Number(obj?.reasoning_tokens || 0);
-      if (!inp && !out && !rea) return '';
-      return '<span class="tok-badge"><span>in</span> ' + fmtTok(inp) +
-        ' · <span>out</span> ' + fmtTok(out) +
-        (rea ? ' · <span>think</span> ' + fmtTok(rea) : '') + '</span>';
-    }
-
     function fmtTs(ts) {
       if (!ts) return '';
       return new Date(ts).toLocaleTimeString('pt-BR', { hour12: false });
@@ -1178,10 +1251,23 @@ export function renderDashboard(config: AppConfig): string {
       return 'https://images.metahub.space/poster/small/' + encodeURIComponent(imdbId) + '/img';
     }
 
-    function parseLogs(raw) {
+    function parseJsonArr(raw) {
       if (!raw) return [];
       if (Array.isArray(raw)) return raw;
       try { return JSON.parse(raw); } catch { return []; }
+    }
+
+    function buildTokenBarHtml(inp, out, think, large = false) {
+      const total = inp + out + think;
+      if (total <= 0) return '<div class="tok-bar' + (large ? ' lg' : '') + '"></div>';
+      const pIn = (inp / total) * 100;
+      const pOut = (out / total) * 100;
+      const pThink = (think / total) * 100;
+      return '<div class="tok-bar' + (large ? ' lg' : '') + '" title="Input ' + fmtTok(inp) + ' / Output ' + fmtTok(out) + ' / Think ' + fmtTok(think) + '">' +
+        (pIn > 0 ? '<span class="tb-in" style="width:' + pIn.toFixed(1) + '%"></span>' : '') +
+        (pOut > 0 ? '<span class="tb-out" style="width:' + pOut.toFixed(1) + '%"></span>' : '') +
+        (pThink > 0 ? '<span class="tb-think" style="width:' + pThink.toFixed(1) + '%"></span>' : '') +
+      '</div>';
     }
 
     function showToast(msg) {
@@ -1189,7 +1275,7 @@ export function renderDashboard(config: AppConfig): string {
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
     }
 
     function copyManifest() {
@@ -1203,16 +1289,35 @@ export function renderDashboard(config: AppConfig): string {
       document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + tab));
       if (tab === 'settings' && !settingsLoaded) loadSettings();
       if (tab === 'library') renderLibrary();
+      if (tab === 'queue') { renderQueueList(true); renderInspector(true); }
     }
 
     function setQueueFilter(f) {
       queueFilter = f;
-      lastQueueRenderSig = '';
+      lastListSig = '';
       document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
-      renderQueue(true);
+      renderQueueList(true);
     }
 
-    /* -------- ZERO-FRICTION QUICK ADD (GLOBAL PASTE & SHORTCUTS) -------- */
+    function selectJob(videoId) {
+      selectedJobId = videoId;
+      renderQueueList(true);
+      renderInspector(true);
+    }
+
+    function closeInspector() {
+      selectedJobId = null;
+      renderQueueList(true);
+      renderInspector(true);
+    }
+
+    function toggleReason(key) {
+      if (openReasonKeys.has(key)) openReasonKeys.delete(key);
+      else openReasonKeys.add(key);
+      renderInspector(true);
+    }
+
+    /* -------- QUICK-ADD (GLOBAL PASTE & SHORTCUTS) -------- */
     function looksLikeLink(val) {
       return /(strem\.?io|imdb\.com|kitsu:\d+|\btt\d{6,10}\b)/i.test(val);
     }
@@ -1231,7 +1336,6 @@ export function renderDashboard(config: AppConfig): string {
       }
     });
 
-    // Paste a Stremio link ANYWHERE on the page -> instantly resolve & ready for Enter!
     document.addEventListener('paste', (e) => {
       const active = document.activeElement;
       if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
@@ -1251,19 +1355,11 @@ export function renderDashboard(config: AppConfig): string {
 
     function updateQuickButton() {
       const btn = document.getElementById('quickGoBtn');
-      if (!resolvedMeta) {
-        btn.textContent = 'Traduzir tudo';
-        return;
-      }
-      if (resolvedMeta.type === 'movie') {
-        btn.textContent = 'Traduzir filme';
-        return;
-      }
-      if (selectedScope === 'all') {
-        btn.textContent = 'Traduzir tudo (' + resolvedMeta.totalEpisodes + ' eps)';
-      } else {
-        btn.textContent = 'Traduzir T' + selectedScope;
-      }
+      if (!resolvedMeta) { btn.textContent = 'Traduzir tudo'; return; }
+      if (resolvedMeta.type === 'movie') { btn.textContent = 'Traduzir filme'; return; }
+      btn.textContent = selectedScope === 'all'
+        ? 'Traduzir tudo (' + resolvedMeta.totalEpisodes + ' eps)'
+        : 'Traduzir T' + selectedScope;
     }
 
     function onQuickInput() {
@@ -1289,9 +1385,7 @@ export function renderDashboard(config: AppConfig): string {
       clearTimeout(quickDebounce);
       const val = document.getElementById('quickInput').value.trim();
       if (!val) return;
-      if (resolvedMeta) {
-        return triggerQuickTranslate();
-      }
+      if (resolvedMeta) return triggerQuickTranslate();
       if (looksLikeLink(val)) {
         await resolveQuickLink(val);
         if (resolvedMeta) return triggerQuickTranslate();
@@ -1321,7 +1415,7 @@ export function renderDashboard(config: AppConfig): string {
             '<div class="preview-name">' + esc(meta.name) + '</div>' +
             '<div class="preview-meta">' +
               (meta.type === 'movie' ? 'Filme' : seasons.length + (seasons.length === 1 ? ' temporada' : ' temporadas') + ', ' + meta.totalEpisodes + ' episódios') +
-              ' · idioma original: ' + esc(meta.originalLang) +
+              ' (idioma original: ' + esc(meta.originalLang) + ')' +
             '</div>' +
             chipsHtml +
           '</div>' +
@@ -1354,15 +1448,14 @@ export function renderDashboard(config: AppConfig): string {
       try {
         const res = await fetch('/api/resolve?input=' + encodeURIComponent(input));
         const data = await res.json();
-        if (data.resolved) {
-          renderResolvedPreview(data.resolved);
-        } else {
+        if (data.resolved) renderResolvedPreview(data.resolved);
+        else {
           resolvedMeta = null;
-          drawer.innerHTML = '<div class="job-err">Não consegui identificar esse link. Tente copiar o link de compartilhar da página da série no Stremio.</div>';
+          drawer.innerHTML = '<div class="q-step err">Não consegui identificar esse link. Copie o link da página da série no Stremio.</div>';
           updateQuickButton();
         }
       } catch (e) {
-        drawer.innerHTML = '<div class="job-err">Erro ao resolver link: ' + esc(e.message) + '</div>';
+        drawer.innerHTML = '<div class="q-step err">Erro ao ler link: ' + esc(e.message) + '</div>';
       }
     }
 
@@ -1385,12 +1478,12 @@ export function renderDashboard(config: AppConfig): string {
             '<img class="pick-thumb" src="' + posterUrl(m.id) + '" alt="" onerror="this.style.visibility=\\'hidden\\'" />' +
             '<div style="min-width:0;">' +
               '<div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(m.name) + '</div>' +
-              '<div class="pick-sub">' + esc(m.type === 'movie' ? 'Filme' : 'Série') + (m.year ? ' · ' + esc(m.year) : '') + '</div>' +
+              '<div class="pick-sub">' + esc(m.type === 'movie' ? 'Filme' : 'Série') + (m.year ? ' (' + esc(m.year) + ')' : '') + '</div>' +
             '</div>' +
           '</button>'
         ).join('') + '</div>';
       } catch (e) {
-        drawer.innerHTML = '<div class="job-err">Erro na busca: ' + esc(e.message) + '</div>';
+        drawer.innerHTML = '<div class="q-step err">Erro na busca: ' + esc(e.message) + '</div>';
       }
     }
 
@@ -1400,23 +1493,18 @@ export function renderDashboard(config: AppConfig): string {
       const drawer = document.getElementById('previewDrawer');
       drawer.innerHTML = '<div class="preview-meta">Carregando temporadas de ' + esc(m.name) + '...</div>';
       const res = await fetch('/api/meta/' + encodeURIComponent(m.type) + '/' + encodeURIComponent(m.id));
-      const meta = await res.json();
-      renderResolvedPreview(meta);
+      renderResolvedPreview(await res.json());
     }
 
     async function triggerQuickTranslate() {
       const btn = document.getElementById('quickGoBtn');
       const val = document.getElementById('quickInput').value.trim();
-      if (!resolvedMeta && !val) {
-        document.getElementById('quickInput').focus();
-        return;
-      }
+      if (!resolvedMeta && !val) { document.getElementById('quickInput').focus(); return; }
       btn.disabled = true;
       try {
         const payload = resolvedMeta
           ? { imdbId: resolvedMeta.id, mediaType: resolvedMeta.type, season: resolvedMeta.type === 'movie' ? 'all' : selectedScope }
           : { query: val, season: 'all' };
-
         const res = await fetch('/api/translate/show', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1429,7 +1517,8 @@ export function renderDashboard(config: AppConfig): string {
           const n = data.enqueued ? data.enqueued.length : 0;
           showToast(n > 0
             ? data.showTitle + ': ' + n + (n === 1 ? ' episódio na fila' : ' episódios na fila')
-            : data.showTitle + ': todos os episódios já estão traduzidos');
+            : data.showTitle + ': tudo já traduzido');
+          if (n > 0) selectedJobId = data.enqueued[0];
           clearQuick();
           switchTab('queue');
           setQueueFilter('active');
@@ -1440,20 +1529,9 @@ export function renderDashboard(config: AppConfig): string {
       }
     }
 
-    /* -------- QUEUE ACTIONS -------- */
-    function toggleLog(videoId) {
-      if (openLogIds.has(videoId)) openLogIds.delete(videoId);
-      else openLogIds.add(videoId);
-      renderQueue(true);
-    }
-
-    function toggleReason(key) {
-      if (openReasonKeys.has(key)) openReasonKeys.delete(key);
-      else openReasonKeys.add(key);
-      renderQueue(true);
-    }
-
-    async function cancelJob(videoId) {
+    /* -------- ACTIONS -------- */
+    async function cancelJob(videoId, ev) {
+      if (ev) ev.stopPropagation();
       await fetch('/api/jobs/' + encodeURIComponent(videoId) + '/cancel', { method: 'POST' });
       showToast('Cancelado: ' + videoId);
       refresh();
@@ -1467,8 +1545,10 @@ export function renderDashboard(config: AppConfig): string {
       refresh();
     }
 
-    async function retryJob(videoId) {
+    async function retryJob(videoId, ev) {
+      if (ev) ev.stopPropagation();
       await fetch('/api/jobs/' + encodeURIComponent(videoId) + '/retry', { method: 'POST' });
+      selectedJobId = videoId;
       showToast('Reenfileirado: ' + videoId);
       refresh();
     }
@@ -1485,7 +1565,7 @@ export function renderDashboard(config: AppConfig): string {
 
     async function clearInactiveJobs() {
       await fetch('/api/jobs', { method: 'DELETE' });
-      showToast('Histórico da fila limpo');
+      showToast('Histórico limpo');
       refresh();
     }
 
@@ -1493,6 +1573,15 @@ export function renderDashboard(config: AppConfig): string {
       await fetch('/api/subtitles/' + encodeURIComponent(videoId), { method: 'DELETE' });
       showToast('Legenda removida');
       refresh();
+    }
+
+    /* -------- LIVE TIMERS ONLY (NO DOM REBUILD) -------- */
+    function updateLiveTimersOnly() {
+      const now = Date.now() + clockOffsetMs;
+      document.querySelectorAll('[data-live-start]').forEach(el => {
+        const start = Number(el.dataset.liveStart);
+        if (start > 0) el.textContent = fmtClock(Math.max(0, now - start));
+      });
     }
 
     /* -------- RENDERERS -------- */
@@ -1508,7 +1597,7 @@ export function renderDashboard(config: AppConfig): string {
       const activeTotal = running.length + queued.length;
       const qPill = document.getElementById('navQueueCount');
       qPill.textContent = String(activeTotal);
-      qPill.className = 'count-pill' + (activeTotal > 0 ? ' live' : '');
+      qPill.className = 'pill-num' + (activeTotal > 0 ? ' live' : '');
 
       const errPill = document.getElementById('navErrCount');
       errPill.textContent = String(errored.length);
@@ -1516,7 +1605,7 @@ export function renderDashboard(config: AppConfig): string {
 
       document.getElementById('navLibCount').textContent = String(subs.length);
       if (latestState.config) {
-        document.getElementById('sideLang').textContent = 'Stremio · ' + latestState.config.targetLang;
+        document.getElementById('sideLang').textContent = 'Stremio (' + latestState.config.targetLang + ')';
       }
 
       const timed = subs.filter(s => s.duration_ms != null && s.duration_ms > 0);
@@ -1531,201 +1620,283 @@ export function renderDashboard(config: AppConfig): string {
       if (running.length > 0) {
         const cur = running[0];
         const elapsed = cur.started_at ? Math.max(0, now - cur.started_at) : 0;
-        dot.className = 'mini-dot live';
-        st.textContent = running.length > 1 ? running.length + ' em paralelo' : 'Traduzindo';
+        dot.className = 'dot live';
+        st.textContent = running.length > 1 ? running.length + ' ativos' : 'Traduzindo';
         tm.textContent = fmtClock(elapsed);
-        tm.className = 'mono-time live';
+        tm.className = 'mono-num live';
+        tm.dataset.liveStart = String(cur.started_at || 0);
         mt.textContent = (cur.show_title || cur.video_id) + ' ' + parseEpCode(cur.video_id);
-        ms.textContent = queued.length ? '+' + queued.length + ' aguardando na fila' : 'Média ' + fmtHuman(avgMs);
+        ms.textContent = queued.length ? '+' + queued.length + ' na fila' : 'Média ' + fmtHuman(avgMs);
       } else {
-        dot.className = 'mini-dot';
+        dot.className = 'dot';
         st.textContent = 'Pronto';
         tm.textContent = '';
-        mt.textContent = 'Ouvindo o Stremio';
-        ms.textContent = subs.length + ' salvas · média ' + fmtHuman(avgMs);
+        delete tm.dataset.liveStart;
+        mt.textContent = subs.length + (subs.length === 1 ? ' legenda salva' : ' legendas salvas');
+        ms.textContent = avgMs ? 'Média ' + fmtHuman(avgMs) + ' por episódio' : 'Cole um link para começar';
       }
     }
 
-    function updateLiveTimersOnly() {
-      const now = Date.now() + clockOffsetMs;
-      document.querySelectorAll('[data-live-start]').forEach(el => {
-        const start = Number(el.dataset.liveStart);
-        if (start > 0) el.textContent = fmtClock(Math.max(0, now - start));
-      });
+    function renderTelemetry() {
+      const jobs = latestState?.jobs || [];
+      const running = jobs.filter(j => j.status === 'running');
+      const conc = latestState?.config?.seasonConcurrency || 4;
+      const shownSlots = Math.min(conc, 12);
+
+      document.getElementById('telActive').textContent = running.length + '/' + conc;
+      document.getElementById('slotPips').innerHTML = Array.from({ length: shownSlots }, (_, i) =>
+        '<span class="slot-pip' + (i < running.length ? ' busy' : '') + '"></span>'
+      ).join('');
+
+      let sumIn = 0, sumOut = 0, sumThink = 0;
+      for (const j of jobs) {
+        sumIn += Number(j.input_tokens || 0);
+        sumOut += Number(j.output_tokens || 0);
+        sumThink += Number(j.reasoning_tokens || 0);
+      }
+      const total = sumIn + sumOut + sumThink;
+      document.getElementById('telTokTotal').textContent = total ? fmtTok(total) + ' tokens' : 'sem dados ainda';
+      document.getElementById('telTokBar').outerHTML = buildTokenBarHtml(sumIn, sumOut, sumThink, false).replace('class="tok-bar"', 'class="tok-bar" id="telTokBar"');
+      document.getElementById('lgIn').textContent = fmtTok(sumIn);
+      document.getElementById('lgOut').textContent = fmtTok(sumOut);
+      document.getElementById('lgThink').textContent = fmtTok(sumThink);
     }
 
-    function renderQueue(force = false) {
+    function renderQueueList(force = false) {
       if (!latestState) return;
+      renderTelemetry();
       const now = Date.now() + clockOffsetMs;
       const jobs = latestState.jobs || [];
 
-      const sig = JSON.stringify({
-        f: queueFilter,
-        conc: latestState.config?.seasonConcurrency,
-        open: Array.from(openLogIds),
-        reasons: Array.from(openReasonKeys),
-        jobs: jobs.map(j => [j.video_id, j.status, j.updated_at, j.duration_ms, j.input_tokens, j.output_tokens, j.reasoning_tokens, (j.logs || '').length, (j.requests || '').length, j.error]),
-      });
-      if (!force && sig === lastQueueRenderSig) {
-        updateLiveTimersOnly();
-        return;
+      // Auto-select first running job if nothing selected yet and jobs exist
+      if (selectedJobId && !jobs.some(j => j.video_id === selectedJobId)) {
+        selectedJobId = null;
       }
-      lastQueueRenderSig = sig;
+      if (!selectedJobId && jobs.length > 0 && window.innerWidth > 960) {
+        const firstInteresting = jobs.find(j => j.status === 'running') || jobs[0];
+        selectedJobId = firstInteresting.video_id;
+      }
 
-      // Preserve scroll positions of open log & reasoning boxes before DOM update
-      const savedLogScrolls = new Map();
-      document.querySelectorAll('.log-box[data-log-vid]').forEach(el => {
-        savedLogScrolls.set(el.dataset.logVid, el.scrollTop);
-      });
-      const savedReasonScrolls = new Map();
-      document.querySelectorAll('.reason-box[data-reason-key]').forEach(el => {
-        savedReasonScrolls.set(el.dataset.reasonKey, el.scrollTop);
-      });
+      const splitEl = document.getElementById('queueSplit');
+      splitEl.classList.toggle('no-inspector', !selectedJobId);
 
       const running = jobs.filter(j => j.status === 'running');
       const queued = jobs.filter(j => j.status === 'queued');
       const errored = jobs.filter(j => j.status === 'error');
       const inactive = jobs.filter(j => j.status !== 'running' && j.status !== 'queued');
 
-      const conc = latestState.config?.seasonConcurrency || 4;
-      document.getElementById('queueSummary').textContent =
-        running.length > 0
-          ? running.length + ' de até ' + conc + ' slots ativos · ' + queued.length + ' aguardando na fila' + (errored.length ? ' · ' + errored.length + ' com erro' : '')
-          : (errored.length ? errored.length + ' episódios com erro · ' : '') + 'Limite atual: ' + conc + ' traduções simultâneas (ajustável em Configurações).';
-
       document.getElementById('cancelAllBtn').style.display = (running.length + queued.length) > 0 ? 'inline-flex' : 'none';
       document.getElementById('retryErrorsBtn').style.display = errored.length > 0 ? 'inline-flex' : 'none';
       document.getElementById('clearJobsBtn').style.display = inactive.length > 0 ? 'inline-flex' : 'none';
 
-      // Active Parallel Strip
-      const grid = document.getElementById('activeGrid');
-      if (running.length > 0 && (queueFilter === 'active' || queueFilter === 'all')) {
-        grid.style.display = 'grid';
-        grid.innerHTML = running.map(j => {
-          const elapsed = j.started_at ? Math.max(0, now - j.started_at) : 0;
-          const logs = parseLogs(j.logs);
-          const lastLog = logs.length ? logs[logs.length - 1].msg : 'Preparando...';
-          const isOpen = openLogIds.has(j.video_id);
-          const tokHtml = fmtTokenLine(j);
-          return '<div class="active-card">' +
-            '<div class="ac-top">' +
-              '<span class="ac-ep">' + esc(parseEpCode(j.video_id)) + '</span>' +
-              '<span class="ac-timer" data-live-start="' + (j.started_at || 0) + '">' + fmtClock(elapsed) + '</span>' +
-            '</div>' +
-            '<div class="ac-title">' + esc(j.show_title || j.video_id) + '</div>' +
-            '<div class="ac-log" title="' + esc(lastLog) + '">' + esc(lastLog) + '</div>' +
-            (tokHtml ? '<div style="margin:-4px 0 9px;">' + tokHtml + '</div>' : '') +
-            '<div class="ac-actions">' +
-              '<button class="btn btn-xs' + (isOpen ? ' open' : '') + '" onclick="toggleLog(\\'' + esc(j.video_id) + '\\')">Logs (' + logs.length + ')</button>' +
-              '<button class="btn btn-danger" onclick="cancelJob(\\'' + esc(j.video_id) + '\\')">Cancelar</button>' +
-            '</div>' +
-          '</div>';
-        }).join('');
-      } else {
-        grid.style.display = 'none';
-      }
-
-      // Filtered list
       let filtered = jobs;
       if (queueFilter === 'active') filtered = jobs.filter(j => j.status === 'running' || j.status === 'queued');
       else if (queueFilter === 'error') filtered = jobs.filter(j => j.status === 'error' || j.status === 'cancelled');
       else if (queueFilter === 'done') filtered = jobs.filter(j => j.status === 'done');
 
+      const sig = JSON.stringify({
+        f: queueFilter,
+        sel: selectedJobId,
+        rows: filtered.map(j => [j.video_id, j.status, j.duration_ms, j.input_tokens, j.output_tokens, j.reasoning_tokens, (j.logs || '').length, j.error]),
+      });
+      if (!force && sig === lastListSig) {
+        updateLiveTimersOnly();
+        return;
+      }
+      lastListSig = sig;
+
       const wrap = document.getElementById('queueListWrap');
       if (!filtered.length) {
         const msg = queueFilter === 'active'
-          ? 'Nada rodando agora. Cole um link do Stremio (Ctrl+V em qualquer lugar) para disparar uma série inteira.'
+          ? 'Nenhuma tradução ativa agora. Cole um link do Stremio (Ctrl+V em qualquer lugar) para começar.'
           : queueFilter === 'error'
-            ? 'Nenhum erro ou cancelamento registrado.'
+            ? 'Nenhum erro registrado.'
             : 'Nenhum registro neste filtro.';
         wrap.innerHTML = '<div class="empty">' + msg + '</div>';
         return;
       }
 
-      wrap.innerHTML = '<div class="list-wrap">' + filtered.map(j => {
+      const headHtml =
+        '<div class="q-table-head">' +
+          '<span>Ep</span>' +
+          '<span>Episódio</span>' +
+          '<span class="col-tok">Tokens</span>' +
+          '<span>Status</span>' +
+          '<span class="num">Tempo</span>' +
+          '<span class="num">Ação</span>' +
+        '</div>';
+
+      const rowsHtml = filtered.map(j => {
         const isRunning = j.status === 'running';
         const isQueued = j.status === 'queued';
         const isError = j.status === 'error';
         const isCancelled = j.status === 'cancelled';
+        const isSel = selectedJobId === j.video_id;
         const elapsed = isRunning && j.started_at ? Math.max(0, now - j.started_at) : j.duration_ms;
-        const logs = parseLogs(j.logs);
-        const lastLog = logs.length ? logs[logs.length - 1].msg : '';
-        const isOpen = openLogIds.has(j.video_id);
-        const pillText = isRunning ? 'Traduzindo' : isQueued ? 'Na fila' : j.status === 'done' ? 'Pronto' : isCancelled ? 'Cancelado' : 'Erro';
+        const logs = parseJsonArr(j.logs);
+        const lastLog = logs.length ? logs[logs.length - 1].msg : (isQueued ? 'Aguardando vaga na fila' : '');
+        const inp = Number(j.input_tokens || 0);
+        const out = Number(j.output_tokens || 0);
+        const thk = Number(j.reasoning_tokens || 0);
+        const tot = inp + out + thk;
 
-        const reqs = parseLogs(j.requests).slice().reverse();
-        const reqTableHtml = reqs.length
-          ? '<table class="req-table"><thead><tr><th>Request</th><th>Falas</th><th>Input</th><th>Cache</th><th>Output</th><th>Think</th><th>Saída total</th><th>Tempo</th><th>Finish</th><th>Reasoning</th></tr></thead><tbody>' +
-              reqs.map((r, rIdx) => {
-                const totalOut = Number(r.output || 0) + Number(r.reasoning || 0);
-                const badFinish = r.finish && r.finish !== 'stop';
-                const rKey = j.video_id + '|' + r.label + '|' + rIdx;
-                const rOpen = openReasonKeys.has(rKey);
-                const hasReason = Boolean(r.reasoningText);
-                return '<tr>' +
-                  '<td>' + esc(r.label) + '</td>' +
-                  '<td class="' + (r.cuesGot < r.cuesSent ? 'warn' : 'dim') + '">' + r.cuesGot + '/' + r.cuesSent + '</td>' +
-                  '<td>' + fmtTok(r.input) + '</td>' +
-                  '<td class="dim">' + (r.cacheRead ? fmtTok(r.cacheRead) : '0') + '</td>' +
-                  '<td>' + fmtTok(r.output) + '</td>' +
-                  '<td class="dim">' + fmtTok(r.reasoning) + '</td>' +
-                  '<td class="gold">' + fmtTok(totalOut) + '</td>' +
-                  '<td class="dim">' + fmtHuman(r.durationMs) + '</td>' +
-                  '<td class="' + (badFinish ? 'warn' : 'dim') + '">' + esc(r.finish || 'stop') + '</td>' +
-                  '<td>' + (hasReason
-                    ? '<button class="reason-btn' + (rOpen ? ' open' : '') + '" onclick="toggleReason(\\'' + esc(rKey) + '\\')">' + (rOpen ? 'Ocultar' : 'Ver') + '</button>'
-                    : '<span class="dim">—</span>') + '</td>' +
-                '</tr>' +
-                (hasReason && rOpen
-                  ? '<tr><td colspan="10" style="padding:0 4px 6px;"><div class="reason-box" data-reason-key="' + esc(rKey) + '">' + esc(r.reasoningText) + '</div></td></tr>'
-                  : '');
-              }).join('') +
-            '</tbody></table>'
-          : '';
+        const statusLabel = isRunning ? 'Traduzindo' : isQueued ? 'Na fila' : j.status === 'done' ? 'Pronto' : isCancelled ? 'Cancelado' : 'Erro';
+        const actBtn = (isRunning || isQueued)
+          ? '<button class="btn btn-danger" onclick="cancelJob(\\'' + esc(j.video_id) + '\\', event)">Cancelar</button>'
+          : (isError || isCancelled)
+            ? '<button class="btn btn-xs" onclick="retryJob(\\'' + esc(j.video_id) + '\\', event)">Refazer</button>'
+            : '<span class="mono-num">Ver</span>';
 
-        // Reverse logs so newest events appear at the top!
-        const logsNewestFirst = logs.slice().reverse();
-        const logHtml = isOpen
-          ? '<div class="log-box" data-log-vid="' + esc(j.video_id) + '">' +
-              reqTableHtml +
-              (logsNewestFirst.length
-                ? logsNewestFirst.map(l => '<div class="log-line"><span class="log-ts">' + esc(fmtTs(l.at)) + '</span><span class="log-msg' + (l.msg.startsWith('Erro:') ? ' is-err' : '') + '">' + esc(l.msg) + '</span></div>').join('')
-                : '<div class="log-line"><span class="log-ts">--:--:--</span><span class="log-msg">Aguardando início da tradução...</span></div>') +
-            '</div>'
-          : '';
-
-        const tokHtml = fmtTokenLine(j);
-        return '<div class="job-item">' +
-          '<div class="job-row">' +
-            '<span class="ep-code' + (isRunning ? ' gold' : '') + '">' + esc(parseEpCode(j.video_id)) + '</span>' +
-            '<div class="job-main">' +
-              '<div class="job-name">' + esc(j.show_title || j.video_id) + (tokHtml ? ' &nbsp;' + tokHtml : '') + '</div>' +
-              (isError && j.error
-                ? '<div class="job-err">' + esc(j.error) + '</div>'
-                : (lastLog ? '<div class="job-lastlog">' + esc(lastLog) + '</div>' : '')) +
-            '</div>' +
-            '<span class="pill pill-' + esc(j.status) + '">' + pillText + '</span>' +
-            '<span class="mono-time' + (isRunning ? ' live' : '') + '"' + (isRunning && j.started_at ? ' data-live-start="' + j.started_at + '"' : '') + '>' + (isRunning ? fmtClock(elapsed) : fmtHuman(elapsed)) + '</span>' +
-            '<div class="row-actions">' +
-              '<button class="btn btn-xs' + (isOpen ? ' open' : '') + '" onclick="toggleLog(\\'' + esc(j.video_id) + '\\')">Logs' + (logs.length ? ' (' + logs.length + ')' : '') + '</button>' +
-              ((isRunning || isQueued)
-                ? '<button class="btn btn-danger" onclick="cancelJob(\\'' + esc(j.video_id) + '\\')">Cancelar</button>'
-                : (isError || isCancelled)
-                  ? '<button class="btn btn-xs" onclick="retryJob(\\'' + esc(j.video_id) + '\\')">Tentar de novo</button>'
-                  : '') +
-            '</div>' +
+        return '<div class="q-row' + (isRunning ? ' running' : '') + (isSel ? ' selected' : '') + '" onclick="selectJob(\\'' + esc(j.video_id) + '\\')">' +
+          '<span class="ep-tag' + (isRunning ? ' gold' : '') + '">' + esc(parseEpCode(j.video_id)) + '</span>' +
+          '<div class="q-info">' +
+            '<div class="q-title">' + esc(j.show_title || j.video_id) + '</div>' +
+            '<div class="q-step' + (isError ? ' err' : '') + '">' + esc(isError && j.error ? j.error : lastLog) + '</div>' +
           '</div>' +
-          logHtml +
+          '<div class="q-tok-cell">' +
+            (tot > 0
+              ? buildTokenBarHtml(inp, out, thk, false) +
+                '<div class="q-tok-num"><span>' + fmtTok(tot) + '</span><span>' + (thk > 0 ? Math.round((thk / tot) * 100) + '% think' : '') + '</span></div>'
+              : '<span class="mono-num" style="text-align:left;">—</span>') +
+          '</div>' +
+          '<span class="status-badge st-' + esc(j.status) + '"><span class="s-dot"></span>' + statusLabel + '</span>' +
+          '<span class="mono-num' + (isRunning ? ' live' : '') + '"' + (isRunning && j.started_at ? ' data-live-start="' + j.started_at + '"' : '') + '>' + (isRunning ? fmtClock(elapsed) : fmtHuman(elapsed)) + '</span>' +
+          '<div class="q-act">' + actBtn + '</div>' +
         '</div>';
-      }).join('') + '</div>';
+      }).join('');
 
-      // Restore scroll positions smoothly after DOM update
-      document.querySelectorAll('.log-box[data-log-vid]').forEach(el => {
-        const pos = savedLogScrolls.get(el.dataset.logVid);
-        if (pos !== undefined) el.scrollTop = pos;
+      wrap.innerHTML = headHtml + rowsHtml;
+    }
+
+    function renderInspector(force = false) {
+      const pane = document.getElementById('inspectorPane');
+      const jobs = latestState?.jobs || [];
+      const j = selectedJobId ? jobs.find(x => x.video_id === selectedJobId) : null;
+      if (!j) {
+        pane.innerHTML = '';
+        lastInspSig = '';
+        return;
+      }
+
+      const sig = JSON.stringify({
+        id: j.video_id,
+        st: j.status,
+        dur: j.duration_ms,
+        tok: [j.input_tokens, j.output_tokens, j.reasoning_tokens],
+        logsLen: (j.logs || '').length,
+        reqsLen: (j.requests || '').length,
+        reasons: Array.from(openReasonKeys),
+        err: j.error,
       });
-      document.querySelectorAll('.reason-box[data-reason-key]').forEach(el => {
-        const pos = savedReasonScrolls.get(el.dataset.reasonKey);
+      if (!force && sig === lastInspSig) {
+        updateLiveTimersOnly();
+        return;
+      }
+      lastInspSig = sig;
+
+      // Preserve scroll inside inspector and any open reasoning blocks
+      const prevPaneScroll = pane.scrollTop;
+      const savedReasonScrolls = new Map();
+      pane.querySelectorAll('.reason-body[data-rkey]').forEach(el => {
+        savedReasonScrolls.set(el.dataset.rkey, el.scrollTop);
+      });
+
+      const now = Date.now() + clockOffsetMs;
+      const isRunning = j.status === 'running';
+      const isQueued = j.status === 'queued';
+      const elapsed = isRunning && j.started_at ? Math.max(0, now - j.started_at) : j.duration_ms;
+
+      const inp = Number(j.input_tokens || 0);
+      const out = Number(j.output_tokens || 0);
+      const thk = Number(j.reasoning_tokens || 0);
+      const tot = inp + out + thk;
+      const pct = (v) => tot > 0 ? Math.round((v / tot) * 100) + '%' : '0%';
+
+      const reqs = parseJsonArr(j.requests).slice().reverse();
+      const logs = parseJsonArr(j.logs).slice().reverse();
+
+      const reqsHtml = reqs.length
+        ? '<div class="req-list">' + reqs.map((r, idx) => {
+            const rIn = Number(r.input || 0);
+            const rCache = Number(r.cacheRead || 0);
+            const rOut = Number(r.output || 0);
+            const rThk = Number(r.reasoning || 0);
+            const rTotalOut = rOut + rThk;
+            const badFinish = r.finish && r.finish !== 'stop';
+            const rKey = j.video_id + '|' + r.label + '|' + idx;
+            const isOpen = openReasonKeys.has(rKey);
+            const hasReason = Boolean(r.reasoningText);
+
+            return '<div class="req-card">' +
+              '<div class="req-top">' +
+                '<span class="req-label">' + esc(r.label) + '</span>' +
+                '<div class="req-meta">' +
+                  '<span class="' + (r.cuesGot < r.cuesSent ? 'warn' : '') + '">' + r.cuesGot + '/' + r.cuesSent + ' falas</span>' +
+                  '<span>' + fmtHuman(r.durationMs) + '</span>' +
+                  '<span class="' + (badFinish ? 'warn' : '') + '">' + esc(r.finish || 'stop') + '</span>' +
+                '</div>' +
+              '</div>' +
+              buildTokenBarHtml(rIn, rOut, rThk, false) +
+              '<div class="req-stats-row">' +
+                '<div class="rs-item"><span class="rs-k">Input</span><span class="rs-v">' + fmtTok(rIn) + (rCache ? ' (+' + fmtTok(rCache) + ')' : '') + '</span></div>' +
+                '<div class="rs-item"><span class="rs-k">Output</span><span class="rs-v">' + fmtTok(rOut) + '</span></div>' +
+                '<div class="rs-item"><span class="rs-k">Think</span><span class="rs-v">' + fmtTok(rThk) + '</span></div>' +
+                '<div class="rs-item"><span class="rs-k">Saída total</span><span class="rs-v gold">' + fmtTok(rTotalOut) + '</span></div>' +
+              '</div>' +
+              (hasReason
+                ? '<button class="reason-toggle' + (isOpen ? ' open' : '') + '" onclick="toggleReason(\\'' + esc(rKey) + '\\')">' +
+                    '<span>Reasoning do modelo</span><span>' + (isOpen ? 'Ocultar' : 'Ler') + '</span>' +
+                  '</button>' +
+                  (isOpen ? '<div class="reason-body" data-rkey="' + esc(rKey) + '">' + esc(r.reasoningText) + '</div>' : '')
+                : '') +
+            '</div>';
+          }).join('') + '</div>'
+        : '<div class="page-sub">As métricas de cada request aparecem aqui assim que o primeiro lote responder.</div>';
+
+      const feedHtml = logs.length
+        ? '<div class="feed">' + logs.map(l =>
+            '<div class="feed-item">' +
+              '<span class="feed-ts">' + esc(fmtTs(l.at)) + '</span>' +
+              '<span class="feed-msg' + (l.msg.startsWith('Erro:') ? ' err' : '') + '">' + esc(l.msg) + '</span>' +
+            '</div>'
+          ).join('') + '</div>'
+        : '<div class="page-sub">Aguardando eventos...</div>';
+
+      pane.innerHTML =
+        '<div class="insp-head">' +
+          '<div style="min-width:0;">' +
+            '<h3 class="insp-title">' + esc(j.show_title || j.video_id) + ' ' + esc(parseEpCode(j.video_id)) + '</h3>' +
+            '<div class="insp-sub">' + esc(j.video_id) + '</div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
+            '<span class="mono-num' + (isRunning ? ' live' : '') + '"' + (isRunning && j.started_at ? ' data-live-start="' + j.started_at + '"' : '') + '>' + (isRunning ? fmtClock(elapsed) : fmtHuman(elapsed)) + '</span>' +
+            ((isRunning || isQueued)
+              ? '<button class="btn btn-danger" onclick="cancelJob(\\'' + esc(j.video_id) + '\\')">Cancelar</button>'
+              : (j.status === 'error' || j.status === 'cancelled')
+                ? '<button class="btn btn-xs" onclick="retryJob(\\'' + esc(j.video_id) + '\\')">Refazer</button>'
+                : '') +
+            '<button class="btn btn-xs" onclick="closeInspector()" title="Fechar painel">×</button>' +
+          '</div>' +
+        '</div>' +
+
+        (j.status === 'error' && j.error ? '<div class="tok-card" style="border-color:rgba(251,113,133,0.4);color:var(--err);font-size:13px;">' + esc(j.error) + '</div>' : '') +
+
+        '<div class="tok-card">' +
+          '<div class="insp-section-title" style="margin-bottom:8px;"><span>Consumo de tokens</span><span class="mono-num">' + fmtTok(tot) + ' total</span></div>' +
+          buildTokenBarHtml(inp, out, thk, true) +
+          '<div class="tok-numbers">' +
+            '<div class="tn-box"><span class="tn-lbl"><span class="lg-dot tb-in"></span>Input</span><span class="tn-val">' + fmtTok(inp) + '</span><span class="tn-pct">' + pct(inp) + '</span></div>' +
+            '<div class="tn-box"><span class="tn-lbl"><span class="lg-dot tb-out"></span>Output</span><span class="tn-val">' + fmtTok(out) + '</span><span class="tn-pct">' + pct(out) + '</span></div>' +
+            '<div class="tn-box"><span class="tn-lbl"><span class="lg-dot tb-think"></span>Think</span><span class="tn-val">' + fmtTok(thk) + '</span><span class="tn-pct">' + pct(thk) + '</span></div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div><div class="insp-section-title"><span>Requests ao modelo</span><span>' + reqs.length + (reqs.length === 1 ? ' chamada' : ' chamadas') + '</span></div>' + reqsHtml + '</div>' +
+        '<div><div class="insp-section-title"><span>Logs (mais recente no topo)</span><span>' + logs.length + '</span></div>' + feedHtml + '</div>';
+
+      pane.scrollTop = prevPaneScroll;
+      pane.querySelectorAll('.reason-body[data-rkey]').forEach(el => {
+        const pos = savedReasonScrolls.get(el.dataset.rkey);
         if (pos !== undefined) el.scrollTop = pos;
       });
     }
@@ -1739,11 +1910,11 @@ export function renderDashboard(config: AppConfig): string {
       });
 
       document.getElementById('libSummary').textContent =
-        subs.length + (subs.length === 1 ? ' legenda salva no SQLite' : ' legendas salvas no SQLite') + ' — disponíveis automaticamente no Stremio.';
+        subs.length + (subs.length === 1 ? ' legenda pronta no SQLite' : ' legendas prontas no SQLite');
 
       const wrap = document.getElementById('libraryWrap');
       if (!subs.length) {
-        wrap.innerHTML = '<div class="empty">Nenhuma legenda encontrada. Cole um link do Stremio na barra acima para traduzir uma série inteira.</div>';
+        wrap.innerHTML = '<div class="empty">Nenhuma legenda salva ainda. Cole um link do Stremio na barra lá em cima para traduzir uma série ou filme.</div>';
         return;
       }
 
@@ -1759,41 +1930,65 @@ export function renderDashboard(config: AppConfig): string {
         g.items.sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0));
         const timed = g.items.filter(x => x.duration_ms != null && x.duration_ms > 0);
         const avg = timed.length ? timed.reduce((a, b) => a + b.duration_ms, 0) / timed.length : null;
+        const totalTok = g.items.reduce((acc, x) => acc + Number(x.input_tokens || 0) + Number(x.output_tokens || 0) + Number(x.reasoning_tokens || 0), 0);
         const firstType = g.items[0]?.media_type === 'movie' ? 'movie' : 'series';
         const showStremioUrl = 'stremio:///detail/' + firstType + '/' + encodeURIComponent(g.imdbId);
 
-        html += '<div class="show-section">' +
-          '<img class="show-poster" src="' + posterUrl(g.imdbId) + '" alt="" onerror="this.style.visibility=\\'hidden\\'" />' +
+        // Group episodes by season inside the dossier
+        const bySeason = new Map();
+        for (const s of g.items) {
+          const sk = s.season != null ? 'Temporada ' + s.season : 'Filme';
+          if (!bySeason.has(sk)) bySeason.set(sk, []);
+          bySeason.get(sk).push(s);
+        }
+
+        let seasonsHtml = '';
+        for (const [sName, eps] of bySeason) {
+          seasonsHtml += '<div class="season-label">' + esc(sName) + ' (' + eps.length + ')</div>' +
+            '<div class="ep-table-head">' +
+              '<span>Ep</span><span>Fonte</span><span class="num">Falas</span><span>Tokens</span><span class="num">Tempo</span><span class="num">Ações</span>' +
+            '</div>' +
+            eps.map(s => {
+              const ep = parseEpCode(s.video_id, s.season, s.episode);
+              const src = s.source_kind === 'embedded' ? s.source_lang + ' embutida' : s.source_lang + ' original';
+              const inp = Number(s.input_tokens || 0);
+              const out = Number(s.output_tokens || 0);
+              const thk = Number(s.reasoning_tokens || 0);
+              const tot = inp + out + thk;
+              const mt = s.media_type === 'movie' ? 'movie' : 'series';
+              const epStremioUrl = mt === 'movie'
+                ? 'stremio:///detail/movie/' + encodeURIComponent(s.imdb_id)
+                : 'stremio:///detail/series/' + encodeURIComponent(s.imdb_id) + '/' + encodeURIComponent(s.video_id);
+              return '<div class="ep-row">' +
+                '<span class="ep-tag gold">' + esc(ep) + '</span>' +
+                '<span class="src-tag col-hide-sm">' + esc(src) + '</span>' +
+                '<span class="mono-num col-hide-sm">' + esc(s.cue_count) + '</span>' +
+                '<div class="q-tok-cell col-hide-sm">' + (tot > 0 ? buildTokenBarHtml(inp, out, thk, false) + '<div class="q-tok-num"><span>' + fmtTok(tot) + '</span><span>' + fmtTok(out) + ' out</span></div>' : '<span class="mono-num" style="text-align:left;">—</span>') + '</div>' +
+                '<span class="mono-num col-hide-sm">' + fmtHuman(s.duration_ms) + '</span>' +
+                '<div class="ep-actions">' +
+                  '<a class="ep-watch" href="' + epStremioUrl + '">Assistir</a>' +
+                  '<a class="ep-srt" href="/srt/' + encodeURIComponent(s.video_id) + '.srt" target="_blank">.srt</a>' +
+                  '<button class="btn btn-danger" onclick="deleteSub(\\'' + esc(s.video_id) + '\\')">Remover</button>' +
+                '</div>' +
+              '</div>';
+            }).join('');
+        }
+
+        html += '<div class="show-dossier">' +
+          '<img class="dossier-poster" src="' + posterUrl(g.imdbId) + '" alt="" onerror="this.style.visibility=\\'hidden\\'" />' +
           '<div>' +
-            '<div class="show-head">' +
-              '<h3 class="show-title">' + esc(g.title) + '</h3>' +
-              '<div style="display:flex;align-items:center;gap:10px;">' +
-                '<span class="show-stats">' + g.items.length + (g.items.length === 1 ? ' episódio' : ' episódios') + (avg ? ' · média ' + fmtHuman(avg) : '') + '</span>' +
-                '<a class="btn btn-xs" style="text-decoration:none;color:var(--gold);border-color:rgba(242,201,76,0.35);" href="' + showStremioUrl + '">Abrir no Stremio</a>' +
+            '<div class="dossier-top">' +
+              '<div>' +
+                '<h3 class="dossier-title">' + esc(g.title) + '</h3>' +
+                '<div class="dossier-kpis">' +
+                  '<span><strong>' + g.items.length + '</strong> ' + (g.items.length === 1 ? 'episódio' : 'episódios') + '</span>' +
+                  (avg ? '<span>Média <strong>' + fmtHuman(avg) + '</strong></span>' : '') +
+                  (totalTok > 0 ? '<span>Total <strong>' + fmtTok(totalTok) + '</strong> tokens</span>' : '') +
+                '</div>' +
               '</div>' +
+              '<a class="btn btn-xs" style="text-decoration:none;color:var(--gold);border-color:rgba(242,201,76,0.38);" href="' + showStremioUrl + '">Abrir no Stremio</a>' +
             '</div>' +
-            '<div class="ep-list">' +
-              g.items.map(s => {
-                const ep = parseEpCode(s.video_id, s.season, s.episode);
-                const src = s.source_kind === 'embedded' ? s.source_lang + ' embutida' : s.source_lang + ' original';
-                const sync = Number(s.sync_offset) !== 0 ? ' · sync ' + (s.sync_offset > 0 ? '+' : '') + Number(s.sync_offset).toFixed(2) + 's' : '';
-                const mt = s.media_type === 'movie' ? 'movie' : 'series';
-                const epStremioUrl = mt === 'movie'
-                  ? 'stremio:///detail/movie/' + encodeURIComponent(s.imdb_id)
-                  : 'stremio:///detail/series/' + encodeURIComponent(s.imdb_id) + '/' + encodeURIComponent(s.video_id);
-                const tokHtml = fmtTokenLine(s);
-                return '<div class="ep-row">' +
-                  '<span class="ep-code gold">' + esc(ep) + '</span>' +
-                  '<span class="ep-meta">' + esc(src) + ' · ' + esc(s.cue_count) + ' falas' + esc(sync) + (tokHtml ? ' · ' + tokHtml : '') + '</span>' +
-                  '<span class="mono-time">' + fmtHuman(s.duration_ms) + '</span>' +
-                  '<div class="ep-links">' +
-                    '<a style="color:var(--gold);font-weight:600;" href="' + epStremioUrl + '">Assistir</a>' +
-                    '<a style="color:var(--muted);" href="/srt/' + encodeURIComponent(s.video_id) + '.srt" target="_blank">.srt</a>' +
-                    '<button class="btn btn-danger" onclick="deleteSub(\\'' + esc(s.video_id) + '\\')">Remover</button>' +
-                  '</div>' +
-                '</div>';
-              }).join('') +
-            '</div>' +
+            seasonsHtml +
           '</div>' +
         '</div>';
       }
@@ -1807,26 +2002,15 @@ export function renderDashboard(config: AppConfig): string {
         '<button type="button" class="num-chip' + (selectedConcurrency === n ? ' active' : '') + '" onclick="pickConcurrency(' + n + ')">' + n + '</button>'
       ).join('');
     }
-
-    function pickConcurrency(n) {
-      selectedConcurrency = n;
-      renderConcurrencyPicker();
-    }
+    function pickConcurrency(n) { selectedConcurrency = n; renderConcurrencyPicker(); }
 
     function renderBatchSizePicker() {
       const box = document.getElementById('batchSizePicker');
       box.innerHTML = [80, 120, 160, 200, 250, 300, 400].map(n =>
-        '<button type="button" class="num-chip" style="width:48px;" onclick="pickBatchSize(' + n + ')" data-bs="' + n + '">' + n + '</button>'
+        '<button type="button" class="num-chip' + (selectedBatchSize === n ? ' active' : '') + '" onclick="pickBatchSize(' + n + ')">' + n + '</button>'
       ).join('');
-      box.querySelectorAll('.num-chip').forEach(el => {
-        el.classList.toggle('active', Number(el.dataset.bs) === selectedBatchSize);
-      });
     }
-
-    function pickBatchSize(n) {
-      selectedBatchSize = n;
-      renderBatchSizePicker();
-    }
+    function pickBatchSize(n) { selectedBatchSize = n; renderBatchSizePicker(); }
 
     function onModelSelect() {
       const sel = document.getElementById('cfgModelSelect').value;
@@ -1857,7 +2041,7 @@ export function renderDashboard(config: AppConfig): string {
         document.getElementById('cfgPrefetch').checked = Boolean(cfg.prefetchSeason);
         document.getElementById('cfgStremioUrl').value = cfg.stremioServerUrl || 'http://127.0.0.1:11470';
         settingsLoaded = true;
-      } catch (e) {
+      } catch {
         showToast('Erro ao carregar configurações');
       }
     }
@@ -1879,18 +2063,12 @@ export function renderDashboard(config: AppConfig): string {
         body: JSON.stringify(payload),
       });
       if (res.ok) {
-        showToast('Configurações salvas e aplicadas');
+        showToast('Configurações salvas');
         document.getElementById('settingsSavedHint').textContent = 'Salvo às ' + new Date().toLocaleTimeString('pt-BR');
         refresh();
       } else {
-        showToast('Erro ao salvar configurações');
+        showToast('Erro ao salvar');
       }
-    }
-
-    function tick() {
-      if (!latestState) return;
-      renderSidebar();
-      if (activeTab === 'queue') updateLiveTimersOnly();
     }
 
     async function refresh() {
@@ -1900,8 +2078,12 @@ export function renderDashboard(config: AppConfig): string {
         latestState = data;
         if (data.serverNow) clockOffsetMs = data.serverNow - Date.now();
         renderSidebar();
-        if (activeTab === 'queue') renderQueue();
-        else if (activeTab === 'library') renderLibrary();
+        if (activeTab === 'queue') {
+          renderQueueList(false);
+          renderInspector(false);
+        } else if (activeTab === 'library') {
+          renderLibrary();
+        }
       } catch {
         document.getElementById('miniStateText').textContent = 'Offline';
       }
@@ -1911,7 +2093,7 @@ export function renderDashboard(config: AppConfig): string {
     renderBatchSizePicker();
     refresh();
     setInterval(refresh, 2000);
-    setInterval(tick, 1000);
+    setInterval(updateLiveTimersOnly, 1000);
   </script>
 </body>
 </html>`;
