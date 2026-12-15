@@ -18,7 +18,7 @@ services:
       STREMIO_SERVER_URL: "http://host.docker.internal:11470"
       DB_PATH: "/data/subtitles.db"
       PREFETCH_SEASON: "${PREFETCH_SEASON:-true}"
-      SEASON_CONCURRENCY: "${SEASON_CONCURRENCY:-2}"
+      SEASON_CONCURRENCY: "${SEASON_CONCURRENCY:-4}"
     volumes:
       - ./data:/data
       - opencode_data:/root/.local/share/opencode

@@ -282,11 +282,16 @@ export async function resolveBestSource(opts: {
   filenameHint?: string;
   stremioServerUrl: string;
   skipLocalSyncCheck?: boolean;
+  onLog?: (msg: string) => void;
 }): Promise<ResolvedSource> {
+  const log = opts.onLog ?? (() => {});
   const { imdbId } = parseVideoId(opts.videoId);
+  log("Buscando metadados no Cinemeta...");
   const meta = await getShowMeta(opts.mediaType, imdbId);
+  log(`Título: ${meta.name} (idioma original estimado: ${meta.originalLang})`);
 
   // 1. Fetch OpenSubtitles candidates, prioritizing the original language of the work
+  log("Consultando OpenSubtitles v3...");
   const allSubs = await fetchOpenSubtitles(opts.mediaType, opts.videoId, opts.filenameHint);
   const langPriority = (lang: string): number => {
     const l = lang.toLowerCase();
@@ -297,6 +302,7 @@ export async function resolveBestSource(opts: {
   const rankedExternal = allSubs
     .filter((s) => langPriority(s.lang) < 10)
     .sort((a, b) => langPriority(a.lang) - langPriority(b.lang));
+  log(`OpenSubtitles: ${allSubs.length} encontradas (${rankedExternal.length} em ${meta.originalLang}/eng)`);
 
   // Check if Stremio local stream is reachable for sync verification or embedded fallback
   const stremioFile = await findStremioStreamUrl(
@@ -304,6 +310,9 @@ export async function resolveBestSource(opts: {
     opts.videoId,
     opts.filenameHint
   );
+  if (stremioFile) {
+    log(`Stream local detectado no Stremio: ${stremioFile.filename}`);
+  }
 
   let embeddedRef: { cues: Cue[]; lang: string } | null = null;
   let audioRef: Float32Array | null = null;
@@ -311,21 +320,27 @@ export async function resolveBestSource(opts: {
   // Try external candidates (original language first)
   for (const cand of rankedExternal) {
     try {
+      log(`Baixando legenda externa (${cand.lang}): ${cand.subtitleFileName || cand.id}`);
       const res = await fetch(cand.url, { signal: AbortSignal.timeout(15_000) });
       if (!res.ok) continue;
       const raw = await res.text();
       const cues = parseSubtitleAuto(raw);
-      if (cues.length < 15) continue;
+      if (cues.length < 15) {
+        log(`Legenda ${cand.id} descartada (${cues.length} falas — muito curta)`);
+        continue;
+      }
 
       let syncOffset = 0;
       if (stremioFile && !opts.skipLocalSyncCheck) {
         // Fast sync check (max 8s) only when MKV is already cached in Stremio
+        log("Conferindo sincronia contra a faixa embutida do vídeo...");
         if (!embeddedRef) {
           embeddedRef = await extractEmbeddedSubtitle(stremioFile.url, meta.originalLang, 8_000);
         }
         if (embeddedRef) {
           const sync = computeSubtitleSync(cues, embeddedRef.cues);
           if (sync.likelyMismatch) {
+            log(`Descartada: legenda ${cand.id} não bate com o vídeo (corr=${sync.correlation})`);
             console.warn(
               `[sources] Rejecting mismatched external sub ${cand.id} (${cand.lang}) corr=${sync.correlation}`
             );
@@ -333,19 +348,21 @@ export async function resolveBestSource(opts: {
           }
           if (Math.abs(sync.driftSeconds) <= 1.2) {
             syncOffset = sync.shiftSeconds;
+            log(`Sincronia validada (corr=${sync.correlation}, ajuste=${syncOffset >= 0 ? "+" : ""}${syncOffset}s)`);
           } else {
-            // Major scene-cut drift vs embedded track -> prefer embedded track instead
+            log(`Drift alto (${sync.driftSeconds}s) — preferindo legenda embutida do vídeo`);
             console.warn(
               `[sources] External sub ${cand.id} has drift=${sync.driftSeconds}s; preferring embedded`
             );
             continue;
           }
         } else if (embeddedRef === null && !audioRef) {
-          // Skip slow audio download if embedded extraction timed out on an uncached stream
+          log("Vídeo ainda não está em cache local; seguindo sem checagem de sync");
         }
       }
 
       const finalCues = syncOffset !== 0 ? applyShift(cues, syncOffset) : cues;
+      log(`Fonte selecionada: OpenSubtitles (${cand.lang}), ${finalCues.length} falas`);
       return {
         cues: finalCues,
         sourceLang: cand.lang,
@@ -355,16 +372,19 @@ export async function resolveBestSource(opts: {
         originalLang: meta.originalLang,
       };
     } catch (err) {
+      log(`Erro ao baixar legenda ${cand.id}: ${err instanceof Error ? err.message : String(err)}`);
       console.warn(`[sources] Failed fetching external sub ${cand.id}:`, err);
     }
   }
 
   // 2. Fallback: Embedded subtitle directly from Stremio local MKV stream (essential for underground/Super Sentai)
   if (stremioFile) {
+    log("Nenhuma legenda externa válida; extraindo faixa embutida do MKV via ffmpeg...");
     if (!embeddedRef) {
       embeddedRef = await extractEmbeddedSubtitle(stremioFile.url, meta.originalLang);
     }
     if (embeddedRef && embeddedRef.cues.length >= 5) {
+      log(`Faixa embutida extraída (${embeddedRef.lang}): ${embeddedRef.cues.length} falas`);
       return {
         cues: embeddedRef.cues,
         sourceLang: embeddedRef.lang,
@@ -377,6 +397,6 @@ export async function resolveBestSource(opts: {
   }
 
   throw new Error(
-    `No valid original/English subtitle found for ${opts.videoId} (${meta.name}) on OpenSubtitles or local Stremio stream.`
+    `Nenhuma legenda em ${meta.originalLang}/eng encontrada para ${opts.videoId} (${meta.name}) no OpenSubtitles nem no Stremio local.`
   );
 }

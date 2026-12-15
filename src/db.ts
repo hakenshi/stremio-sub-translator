@@ -20,6 +20,11 @@ export interface SubtitleRecord {
   updated_at: string;
 }
 
+export interface JobLogEntry {
+  at: number;
+  msg: string;
+}
+
 export interface JobRecord {
   video_id: string;
   target_lang: string;
@@ -29,6 +34,7 @@ export interface JobRecord {
   finished_at: number | null;
   duration_ms: number | null;
   error: string | null;
+  logs: string;
   updated_at: string;
 }
 
@@ -83,8 +89,15 @@ export class SubtitleDB {
         finished_at INTEGER,
         duration_ms INTEGER,
         error TEXT,
+        logs TEXT NOT NULL DEFAULT '[]',
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         PRIMARY KEY (video_id, target_lang)
+      );
+
+      CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
     `);
 
@@ -95,6 +108,7 @@ export class SubtitleDB {
       "ALTER TABLE jobs ADD COLUMN started_at INTEGER",
       "ALTER TABLE jobs ADD COLUMN finished_at INTEGER",
       "ALTER TABLE jobs ADD COLUMN duration_ms INTEGER",
+      "ALTER TABLE jobs ADD COLUMN logs TEXT NOT NULL DEFAULT '[]'",
     ];
     for (const sql of migrations) {
       try {
@@ -206,12 +220,13 @@ export class SubtitleDB {
       finishedAt?: number | null;
       durationMs?: number | null;
       error?: string | null;
+      resetLogs?: boolean;
     } = {}
   ) {
     this.db
       .query(
-        `INSERT INTO jobs (video_id, target_lang, show_title, status, started_at, finished_at, duration_ms, error, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+        `INSERT INTO jobs (video_id, target_lang, show_title, status, started_at, finished_at, duration_ms, error, logs, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', datetime('now'))
          ON CONFLICT(video_id, target_lang) DO UPDATE SET
            show_title = CASE WHEN excluded.show_title != '' THEN excluded.show_title ELSE jobs.show_title END,
            status = excluded.status,
@@ -219,6 +234,7 @@ export class SubtitleDB {
            finished_at = excluded.finished_at,
            duration_ms = excluded.duration_ms,
            error = excluded.error,
+           logs = CASE WHEN ? = 1 THEN '[]' ELSE jobs.logs END,
            updated_at = datetime('now')`
       )
       .run(
@@ -229,8 +245,32 @@ export class SubtitleDB {
         opts.startedAt ?? null,
         opts.finishedAt ?? null,
         opts.durationMs ?? null,
-        opts.error ?? null
+        opts.error ?? null,
+        opts.resetLogs ? 1 : 0
       );
+  }
+
+  appendJobLog(videoId: string, targetLang: string, msg: string) {
+    const row = this.db
+      .query<{ logs: string }, [string, string]>(
+        "SELECT logs FROM jobs WHERE video_id = ? AND target_lang = ?"
+      )
+      .get(videoId, targetLang);
+    let arr: JobLogEntry[] = [];
+    if (row?.logs) {
+      try {
+        arr = JSON.parse(row.logs);
+      } catch {
+        arr = [];
+      }
+    }
+    arr.push({ at: Date.now(), msg });
+    if (arr.length > 60) arr = arr.slice(-60);
+    this.db
+      .query(
+        "UPDATE jobs SET logs = ?, updated_at = datetime('now') WHERE video_id = ? AND target_lang = ?"
+      )
+      .run(JSON.stringify(arr), videoId, targetLang);
   }
 
   listJobs(limit = 80): JobRecord[] {
@@ -257,6 +297,24 @@ export class SubtitleDB {
         "DELETE FROM jobs WHERE target_lang = ? AND status NOT IN ('running', 'queued')"
       )
       .run(targetLang);
+  }
+
+  getAllSettings(): Record<string, string> {
+    const rows = this.db
+      .query<{ key: string; value: string }, []>("SELECT key, value FROM settings")
+      .all();
+    const out: Record<string, string> = {};
+    for (const r of rows) out[r.key] = r.value;
+    return out;
+  }
+
+  setSetting(key: string, value: string) {
+    this.db
+      .query(
+        `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+      )
+      .run(key, value);
   }
 
   close() {

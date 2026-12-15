@@ -2,7 +2,6 @@ import type { AppConfig } from "./config";
 
 export function renderDashboard(config: AppConfig): string {
   const manifestUrl = `${config.publicBaseUrl}/manifest.json`;
-  const modelLabel = `${config.opencodeProvider}/${config.opencodeModel}`;
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -14,19 +13,21 @@ export function renderDashboard(config: AppConfig): string {
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --room: #12151C;
-      --console: #181C26;
-      --console-raised: #1E2432;
-      --ink: #EEF0F4;
-      --muted: #8B95AB;
-      --sub-gold: #F2C94C;
-      --sub-gold-dim: rgba(242, 201, 76, 0.14);
-      --ok: #4ADE80;
-      --ok-dim: rgba(74, 222, 128, 0.13);
-      --err: #F87171;
-      --err-dim: rgba(248, 113, 113, 0.14);
-      --hairline: #252B3B;
-      --hairline-strong: #343C52;
+      --rail: #0E1117;
+      --canvas: #131720;
+      --surface: #1A202D;
+      --surface-hover: #212838;
+      --ink: #F1F3F7;
+      --muted: #8A94A8;
+      --subtle: #5C657A;
+      --gold: #F2C94C;
+      --gold-soft: rgba(242, 201, 76, 0.13);
+      --ok: #34D399;
+      --ok-soft: rgba(52, 211, 153, 0.13);
+      --err: #FB7185;
+      --err-soft: rgba(251, 113, 133, 0.14);
+      --line: #202636;
+      --line-strong: #2E364B;
     }
 
     * { box-sizing: border-box; }
@@ -34,564 +35,686 @@ export function renderDashboard(config: AppConfig): string {
     html, body {
       margin: 0;
       padding: 0;
-      background: var(--room);
+      height: 100%;
+      background: var(--canvas);
       color: var(--ink);
       font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-      font-size: 15px;
-      line-height: 1.5;
+      font-size: 14.5px;
+      line-height: 1.48;
       -webkit-font-smoothing: antialiased;
     }
 
-    .page {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 28px 24px 72px;
+    /* Full-viewport desktop app shell */
+    .shell {
+      display: grid;
+      grid-template-columns: 244px minmax(0, 1fr);
+      min-height: 100vh;
     }
 
-    /* Top bar */
-    .topbar {
+    /* Left Navigation Sidebar */
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      background: var(--rail);
+      border-right: 1px solid var(--line);
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding-bottom: 20px;
-      border-bottom: 1px solid var(--hairline);
+      flex-direction: column;
+      padding: 20px 14px 16px;
+      gap: 20px;
     }
 
     .brand {
-      display: flex;
-      align-items: baseline;
-      gap: 12px;
+      padding: 2px 10px;
     }
 
-    .brand-title {
+    .brand-name {
       margin: 0;
-      font-size: 20px;
+      font-size: 16.5px;
       font-weight: 700;
-      letter-spacing: -0.025em;
-      color: var(--ink);
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 9px;
     }
 
-    .brand-lang {
-      font-size: 13px;
-      font-weight: 500;
+    .brand-mark {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      background: var(--gold);
+      flex-shrink: 0;
+    }
+
+    .brand-sub {
+      font-size: 12px;
       color: var(--muted);
+      margin-top: 3px;
+      padding-left: 19px;
     }
 
-    .addon-strip {
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      background: transparent;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 11px;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+
+    .nav-btn:hover { background: rgba(255, 255, 255, 0.04); color: var(--ink); }
+    .nav-btn.active { background: var(--surface); color: var(--ink); font-weight: 600; }
+
+    .nav-left { display: flex; align-items: center; gap: 10px; }
+    .nav-icon { width: 16px; height: 16px; opacity: 0.78; flex-shrink: 0; }
+    .nav-btn.active .nav-icon { opacity: 1; color: var(--gold); }
+
+    .nav-badges { display: flex; align-items: center; gap: 5px; }
+
+    .count-pill {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--surface-hover);
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .count-pill.live { background: var(--gold-soft); color: var(--gold); }
+    .count-pill.err  { background: var(--err-soft); color: var(--err); }
+
+    .sidebar-spacer { flex: 1; }
+
+    .mini-activity {
+      border-top: 1px solid var(--line);
+      padding: 14px 8px 4px;
+    }
+
+    .mini-state {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .mini-dot-wrap { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .mini-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+    .mini-dot.live { background: var(--gold); animation: pulse 1.6s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .mini-title {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mini-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .addon-foot {
+      border-top: 1px solid var(--line);
+      padding: 12px 6px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .addon-foot-btn {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: border-color 120ms ease;
+    }
+    .addon-foot-btn:hover { border-color: var(--gold); }
+    .addon-foot-url {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      color: var(--subtle);
+      padding: 0 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Right Workspace */
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* Sticky Zero-Friction Quick-Add Command Bar */
+    .quickbar-wrap {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(19, 23, 32, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 28px;
+    }
+
+    .quickbar {
       display: flex;
       align-items: center;
       gap: 10px;
-      background: var(--console);
-      border: 1px solid var(--hairline);
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
       border-radius: 10px;
-      padding: 6px 6px 6px 12px;
+      padding: 5px 6px 5px 14px;
+      transition: border-color 140ms ease;
     }
 
-    .addon-url {
+    .quickbar:focus-within {
+      border-color: var(--gold);
+    }
+
+    .quickbar input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: 0;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 14.5px;
+      padding: 7px 0;
+    }
+    .quickbar input:focus { outline: none; }
+    .quickbar input::placeholder { color: var(--subtle); }
+
+    .kbd {
       font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 12.5px;
-      color: var(--muted);
-      user-select: all;
+      font-size: 11px;
+      color: var(--subtle);
+      border: 1px solid var(--line-strong);
+      border-radius: 5px;
+      padding: 2px 6px;
+      white-space: nowrap;
     }
 
-    /* Buttons & Inputs */
+    /* Instant Preview Drawer right under quickbar */
+    .preview-drawer {
+      margin-top: 10px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: none;
+    }
+    .preview-drawer.open { display: block; }
+
+    .preview-resolved {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .preview-poster {
+      width: 44px;
+      height: 64px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: var(--rail);
+      border: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+
+    .preview-info { flex: 1; min-width: 200px; }
+    .preview-name { font-weight: 700; font-size: 15px; color: var(--ink); }
+    .preview-meta { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+    .scope-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .scope-chip {
+      background: var(--canvas);
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 4px 10px;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .scope-chip:hover { color: var(--ink); border-color: var(--muted); }
+    .scope-chip.selected {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    .search-picks {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 8px;
+    }
+
+    .pick-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--canvas);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .pick-btn:hover { border-color: var(--gold); }
+    .pick-thumb {
+      width: 28px;
+      height: 40px;
+      border-radius: 4px;
+      object-fit: cover;
+      background: var(--rail);
+      flex-shrink: 0;
+    }
+    .pick-sub { font-size: 11.5px; color: var(--muted); }
+
+    /* Buttons */
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
       border: 1px solid transparent;
-      border-radius: 8px;
+      border-radius: 7px;
       padding: 8px 14px;
       font-family: inherit;
-      font-size: 13.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
-    }
-
-    .btn:focus-visible, input:focus-visible {
-      outline: 2px solid var(--sub-gold);
-      outline-offset: 2px;
-    }
-
-    .btn-primary {
-      background: var(--sub-gold);
-      color: #14161D;
-    }
-    .btn-primary:hover { background: #F7D56B; }
-
-    .btn-subtle {
-      background: var(--console-raised);
-      border-color: var(--hairline-strong);
-      color: var(--ink);
-      padding: 6px 12px;
-      font-size: 12.5px;
-    }
-    .btn-subtle:hover { border-color: var(--sub-gold); }
-
-    .btn-text {
-      background: transparent;
-      color: var(--muted);
-      padding: 4px 8px;
-      font-size: 12.5px;
-      font-weight: 500;
-    }
-    .btn-text:hover { color: var(--ink); }
-
-    .btn-remove {
-      background: transparent;
-      color: var(--muted);
-      padding: 4px 8px;
-      font-size: 12.5px;
-      font-weight: 500;
-    }
-    .btn-remove:hover { color: var(--err); }
-
-    .field {
-      width: 100%;
-      background: var(--room);
-      border: 1px solid var(--hairline-strong);
-      border-radius: 8px;
-      padding: 9px 12px;
-      color: var(--ink);
-      font-family: inherit;
-      font-size: 14px;
-    }
-    .field::placeholder { color: #636C82; }
-
-    /* Focal Hero: Cinema Projection Stage */
-    .stage {
-      position: relative;
-      margin: 24px 0 32px;
-      background: radial-gradient(120% 100% at 85% 0%, rgba(242, 201, 76, 0.08) 0%, rgba(24, 28, 38, 1) 58%);
-      border: 1px solid var(--hairline-strong);
-      border-radius: 14px;
-      padding: 26px 28px;
-      overflow: hidden;
-    }
-
-    .stage-top {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-
-    .stage-status {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
       font-size: 13px;
       font-weight: 600;
-      color: var(--sub-gold);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
     }
-
-    .stage-status.idle { color: var(--ok); }
-    .stage-status.warn { color: var(--err); }
-
-    .metric-err strong { color: var(--err); }
-
-    .queue-toolbar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    .btn:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
     }
+    .btn-primary { background: var(--gold); color: #12151C; }
+    .btn-primary:hover { background: #F7D469; }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    .btn-danger-outline {
+    .btn-ghost {
       background: transparent;
-      border-color: rgba(248, 113, 113, 0.35);
+      border-color: var(--line-strong);
+      color: var(--muted);
+      padding: 6px 11px;
+      font-size: 12.5px;
+    }
+    .btn-ghost:hover { color: var(--ink); border-color: var(--muted); }
+
+    .btn-danger {
+      background: transparent;
+      border-color: rgba(251, 113, 133, 0.32);
       color: var(--err);
       padding: 5px 10px;
       font-size: 12px;
     }
-    .btn-danger-outline:hover {
-      background: var(--err-dim);
-      border-color: var(--err);
-    }
+    .btn-danger:hover { background: var(--err-soft); border-color: var(--err); }
 
-    .btn-mini {
-      background: var(--console-raised);
-      border-color: var(--hairline-strong);
-      color: var(--ink);
-      padding: 4px 9px;
-      font-size: 12px;
-      font-weight: 500;
-    }
-    .btn-mini:hover { border-color: var(--sub-gold); color: var(--sub-gold); }
-
-    .btn-mini-cancel {
-      background: transparent;
-      border-color: rgba(248, 113, 113, 0.32);
-      color: var(--err);
-      padding: 4px 9px;
-      font-size: 12px;
-      font-weight: 500;
-    }
-    .btn-mini-cancel:hover { background: var(--err-dim); border-color: var(--err); }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: currentColor;
-    }
-
-    .status-dot.live {
-      box-shadow: 0 0 0 0 rgba(242, 201, 76, 0.6);
-      animation: cinema-pulse 1.8s infinite;
-    }
-
-    @keyframes cinema-pulse {
-      0% { box-shadow: 0 0 0 0 rgba(242, 201, 76, 0.55); }
-      70% { box-shadow: 0 0 0 9px rgba(242, 201, 76, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(242, 201, 76, 0); }
-    }
-
-    .stage-metrics {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 20px;
-      font-size: 13px;
+    .btn-xs {
+      background: var(--surface);
+      border-color: var(--line-strong);
       color: var(--muted);
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .btn-xs:hover { color: var(--ink); border-color: var(--muted); }
+    .btn-xs.open { color: var(--gold); border-color: var(--gold); }
+
+    /* Main Content Container */
+    .content {
+      padding: 24px 28px 64px;
+      flex: 1;
+      min-width: 0;
     }
 
-    .stage-metrics strong {
-      color: var(--ink);
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
+    .view { display: none; }
+    .view.active { display: block; }
 
-    .stage-body {
+    .view-head {
       display: flex;
       flex-wrap: wrap;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
-      gap: 20px;
+      gap: 14px;
+      margin-bottom: 18px;
     }
 
-    .stage-headline {
+    .view-title {
       margin: 0;
-      font-size: clamp(22px, 3vw, 30px);
+      font-size: 20px;
       font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.2;
-      max-width: 640px;
+      letter-spacing: -0.025em;
     }
 
-    .stage-subtitle {
-      margin: 6px 0 0;
-      font-size: 14.5px;
-      color: var(--muted);
-      max-width: 62ch;
-    }
-
-    .stage-timecode {
-      font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: clamp(28px, 4vw, 40px);
-      font-weight: 600;
-      letter-spacing: -0.03em;
-      color: var(--sub-gold);
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-    }
-
-    .stage-cue-line {
-      margin-top: 20px;
-      padding-top: 14px;
-      border-top: 1px solid var(--hairline);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-
-    .stage-rail {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 3px;
-      background: transparent;
-      overflow: hidden;
-    }
-
-    .stage-rail.active::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      width: 36%;
-      background: linear-gradient(90deg, transparent, var(--sub-gold), transparent);
-      animation: sweep 2.1s ease-in-out infinite;
-    }
-
-    @keyframes sweep {
-      0% { transform: translateX(-110%); }
-      100% { transform: translateX(310%); }
-    }
-
-    /* Main Asymmetric Workbench */
-    .workbench {
-      display: grid;
-      grid-template-columns: 340px minmax(0, 1fr);
-      gap: 32px;
-      align-items: start;
-    }
-
-    @media (max-width: 860px) {
-      .workbench { grid-template-columns: 1fr; gap: 28px; }
-    }
-
-    .panel-title {
-      margin: 0 0 14px;
-      font-size: 16px;
-      font-weight: 600;
-      letter-spacing: -0.015em;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .panel-count {
-      font-size: 12.5px;
-      font-weight: 500;
-      color: var(--muted);
-    }
-
-    /* Left control column */
-    .control-box {
-      background: var(--console);
-      border: 1px solid var(--hairline);
-      border-radius: 12px;
-      padding: 18px;
-    }
-
-    .search-row {
-      display: flex;
-      gap: 8px;
-    }
-
-    .results-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-top: 12px;
-    }
-
-    .result-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      width: 100%;
-      text-align: left;
-      background: var(--room);
-      border: 1px solid var(--hairline);
-      border-radius: 8px;
-      padding: 9px 11px;
-      color: var(--ink);
-      cursor: pointer;
-      font-family: inherit;
-      font-size: 13.5px;
-      transition: border-color 140ms ease;
-    }
-    .result-item:hover { border-color: var(--sub-gold); }
-    .result-item.selected {
-      border-color: var(--sub-gold);
-      background: var(--sub-gold-dim);
-    }
-
-    .result-meta {
-      font-size: 12px;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-
-    .season-form {
-      margin-top: 14px;
-      padding-top: 14px;
-      border-top: 1px solid var(--hairline);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .selected-summary {
+    .view-sub {
       font-size: 13px;
-      color: var(--muted);
-    }
-
-    .selected-summary strong {
-      color: var(--ink);
-      font-weight: 600;
-    }
-
-    .season-form .btn-primary {
-      width: 100%;
-      padding: 11px 14px;
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .field-label {
-      display: block;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 5px;
-    }
-
-    .howto {
-      margin-top: 18px;
-      padding: 16px 18px;
-      border-left: 2px solid var(--hairline-strong);
-      font-size: 13.5px;
-      color: var(--muted);
-    }
-
-    .howto p { margin: 0 0 8px; }
-    .howto p:last-child { margin: 0; }
-    .howto strong { color: var(--ink); font-weight: 600; }
-
-    /* Right column: Queue & Show-Grouped Library */
-    .section-block + .section-block {
-      margin-top: 32px;
-    }
-
-    .queue-list {
-      border-top: 1px solid var(--hairline);
-    }
-
-    .queue-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto auto auto;
-      align-items: center;
-      gap: 12px;
-      padding: 12px 2px;
-      border-bottom: 1px solid var(--hairline);
-    }
-
-    @media (max-width: 640px) {
-      .queue-row {
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 8px;
-      }
-    }
-
-    .q-title {
-      font-weight: 500;
-      color: var(--ink);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .q-sub {
-      font-size: 12.5px;
       color: var(--muted);
       margin-top: 2px;
     }
 
-    .q-err {
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Active Parallel Grid in Queue */
+    .active-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .active-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      padding: 14px 16px;
+      overflow: hidden;
+    }
+
+    .active-card::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      animation: sweep 2s ease-in-out infinite;
+    }
+
+    @keyframes sweep {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .ac-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .ac-ep {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gold);
+    }
+
+    .ac-timer {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ac-title {
+      font-weight: 600;
+      font-size: 14.5px;
+      margin: 4px 0 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ac-log {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 10px;
+    }
+
+    .ac-actions { display: flex; align-items: center; gap: 6px; }
+
+    /* Segmented Filter */
+    .seg {
+      display: inline-flex;
+      background: var(--rail);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+      padding: 5px 11px;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .seg-btn:hover { color: var(--ink); }
+    .seg-btn.active { background: var(--surface); color: var(--ink); font-weight: 600; }
+
+    /* Queue Table Rows + Expandable Logs */
+    .list-wrap {
+      border-top: 1px solid var(--line);
+      margin-top: 14px;
+    }
+
+    .job-item {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .job-row {
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr) auto auto auto;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 6px;
+      transition: background-color 100ms ease;
+    }
+    .job-row:hover { background: rgba(255, 255, 255, 0.02); }
+
+    .ep-code {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .ep-code.gold { color: var(--gold); }
+
+    .job-main { min-width: 0; }
+    .job-name {
+      font-weight: 500;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .job-lastlog {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .job-err {
       font-size: 12px;
       color: var(--err);
-      margin-top: 4px;
+      margin-top: 2px;
       word-break: break-word;
     }
 
     .pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 3px 10px;
+      padding: 2px 9px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
     }
+    .pill-running   { background: var(--gold-soft); color: var(--gold); }
+    .pill-queued    { background: var(--surface); color: var(--muted); }
+    .pill-done      { background: var(--ok-soft); color: var(--ok); }
+    .pill-error     { background: var(--err-soft); color: var(--err); }
+    .pill-cancelled { background: var(--surface); color: var(--subtle); }
 
-    .pill-running   { background: var(--sub-gold-dim); color: var(--sub-gold); }
-    .pill-queued    { background: var(--console-raised); color: var(--muted); }
-    .pill-done      { background: var(--ok-dim); color: var(--ok); }
-    .pill-error     { background: var(--err-dim); color: var(--err); }
-    .pill-cancelled { background: rgba(139, 149, 171, 0.14); color: var(--muted); }
-
-    .timecode {
+    .mono-time {
       font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 12.5px;
+      font-size: 12px;
       font-variant-numeric: tabular-nums;
       color: var(--muted);
-      min-width: 64px;
+      min-width: 58px;
       text-align: right;
     }
+    .mono-time.live { color: var(--gold); font-weight: 600; }
 
-    .timecode.active { color: var(--sub-gold); font-weight: 600; }
+    .row-actions { display: flex; align-items: center; gap: 6px; }
 
-    /* Show-grouped Library */
-    .show-group {
-      border-top: 1px solid var(--hairline);
-      padding: 16px 0 6px;
+    /* Expandable Per-Job Log Drawer */
+    .log-box {
+      margin: 0 6px 12px 88px;
+      background: var(--rail);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: var(--muted);
+      max-height: 220px;
+      overflow-y: auto;
     }
 
-    .show-header {
+    .log-line { display: flex; gap: 10px; }
+    .log-ts { color: var(--subtle); flex-shrink: 0; }
+    .log-msg { color: var(--ink); word-break: break-word; }
+    .log-msg.is-err { color: var(--err); }
+
+    /* Library View (Show Groups with Posters) */
+    .lib-filter {
+      width: 260px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      padding: 7px 11px;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13.5px;
+    }
+
+    .show-section {
+      display: grid;
+      grid-template-columns: 78px minmax(0, 1fr);
+      gap: 18px;
+      padding: 20px 0;
+      border-top: 1px solid var(--line);
+      align-items: start;
+    }
+
+    .show-poster {
+      width: 78px;
+      height: 114px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: var(--surface);
+      border: 1px solid var(--line);
+    }
+
+    .show-head {
       display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       margin-bottom: 10px;
     }
 
-    .show-name {
+    .show-title {
       margin: 0;
-      font-size: 15.5px;
-      font-weight: 600;
-      color: var(--ink);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
     }
 
-    .show-count {
-      font-size: 12.5px;
-      color: var(--muted);
-    }
+    .show-stats { font-size: 12.5px; color: var(--muted); }
+
+    .ep-list { display: flex; flex-direction: column; gap: 2px; }
 
     .ep-row {
       display: grid;
       grid-template-columns: 72px minmax(0, 1fr) auto auto;
       align-items: center;
       gap: 12px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      transition: background-color 120ms ease;
+      padding: 7px 10px;
+      border-radius: 7px;
     }
-    .ep-row:hover { background: var(--console); }
+    .ep-row:hover { background: var(--surface); }
 
-    .ep-code {
-      font-family: "JetBrains Mono", ui-monospace, monospace;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--sub-gold);
-    }
+    .ep-meta { font-size: 13px; color: var(--muted); }
 
-    .ep-info {
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    .ep-actions {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .ep-actions a {
+    .ep-links { display: flex; align-items: center; gap: 6px; }
+    .ep-links a {
       color: var(--ink);
       text-decoration: none;
       font-size: 12.5px;
@@ -599,128 +722,307 @@ export function renderDashboard(config: AppConfig): string {
       padding: 4px 8px;
       border-radius: 6px;
     }
-    .ep-actions a:hover { background: var(--console-raised); color: var(--sub-gold); }
+    .ep-links a:hover { background: var(--surface-hover); color: var(--gold); }
 
-    .empty-msg {
-      padding: 18px 0;
+    /* Settings View */
+    .settings-grid {
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      border-top: 1px solid var(--line);
+      padding-top: 20px;
+    }
+
+    .setting-row {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .setting-label { font-weight: 600; font-size: 14px; color: var(--ink); }
+    .setting-help { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+
+    .field {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      padding: 8px 11px;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13.5px;
+    }
+
+    .concurrency-picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .num-chip {
+      width: 38px;
+      height: 36px;
+      border-radius: 7px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .num-chip:hover { color: var(--ink); border-color: var(--muted); }
+    .num-chip.active { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 13.5px;
+      color: var(--ink);
+    }
+    .toggle-row input { width: 17px; height: 17px; accent-color: var(--gold); cursor: pointer; }
+
+    .empty {
+      padding: 28px 4px;
       color: var(--muted);
       font-size: 14px;
-      border-top: 1px solid var(--hairline);
+      max-width: 56ch;
     }
 
     .toast {
       position: fixed;
       right: 22px;
       bottom: 22px;
-      background: var(--console-raised);
-      border: 1px solid var(--sub-gold);
+      z-index: 50;
+      background: var(--surface-hover);
+      border: 1px solid var(--gold);
       color: var(--ink);
       padding: 10px 16px;
-      border-radius: 10px;
+      border-radius: 9px;
       font-size: 13.5px;
       font-weight: 500;
       opacity: 0;
       pointer-events: none;
       transform: translateY(6px);
-      transition: opacity 160ms ease, transform 160ms ease;
+      transition: opacity 150ms ease, transform 150ms ease;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
 
+    @media (max-width: 820px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: static;
+        height: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        padding: 14px 16px;
+        gap: 12px;
+      }
+      .nav { flex-direction: row; overflow-x: auto; }
+      .nav-btn { width: auto; }
+      .sidebar-spacer, .mini-activity, .addon-foot { display: none; }
+      .quickbar-wrap, .content { padding-left: 16px; padding-right: 16px; }
+      .setting-row { grid-template-columns: 1fr; gap: 8px; }
+      .log-box { margin-left: 6px; }
+      .show-section { grid-template-columns: 56px minmax(0, 1fr); }
+      .show-poster { width: 56px; height: 82px; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
-      .status-dot.live, .stage-rail.active::after { animation: none; }
-      .toast, .btn, .result-item, .ep-row { transition: none; }
+      .mini-dot.live, .active-card::after { animation: none; }
+      .toast, .btn, .nav-btn, .job-row { transition: none; }
     }
   </style>
 </head>
 <body>
-  <div class="page">
-    <header class="topbar">
+  <div class="shell">
+    <aside class="sidebar">
       <div class="brand">
-        <h1 class="brand-title">Cabine de Legendas</h1>
-        <span class="brand-lang">Tradutor automático para ${config.targetLang}</span>
+        <h1 class="brand-name"><span class="brand-mark"></span>Cabine de Legendas</h1>
+        <div class="brand-sub" id="sideLang">Stremio · ${config.targetLang}</div>
       </div>
-      <div class="addon-strip">
-        <span class="addon-url" id="manifestUrl">${manifestUrl}</span>
-        <button class="btn btn-subtle" onclick="copyManifest()">Copiar link do Stremio</button>
-      </div>
-    </header>
 
-    <section class="stage" aria-live="polite">
-      <div class="stage-top">
-        <div class="stage-status idle" id="stageStatus">
-          <span class="status-dot" id="stageDot"></span>
-          <span id="stageStatusText">Conectando ao servidor local</span>
+      <nav class="nav" aria-label="Navegação principal">
+        <button class="nav-btn active" data-tab="queue" onclick="switchTab('queue')">
+          <span class="nav-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="15" r="3"/></svg>
+            Fila
+          </span>
+          <span class="nav-badges">
+            <span class="count-pill" id="navQueueCount">0</span>
+            <span class="count-pill err" id="navErrCount" style="display:none;">0</span>
+          </span>
+        </button>
+
+        <button class="nav-btn" data-tab="library" onclick="switchTab('library')">
+          <span class="nav-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15h4M15 15h2M7 11h10"/></svg>
+            Biblioteca
+          </span>
+          <span class="nav-badges">
+            <span class="count-pill" id="navLibCount">0</span>
+          </span>
+        </button>
+
+        <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+          <span class="nav-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Configurações
+          </span>
+        </button>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+
+      <div class="mini-activity">
+        <div class="mini-state">
+          <span class="mini-dot-wrap"><span class="mini-dot" id="miniDot"></span><span id="miniStateText">Ocioso</span></span>
+          <span class="mono-time" id="miniTimer"></span>
         </div>
-        <div class="stage-metrics">
-          <span><strong id="mSaved">0</strong> salvas</span>
-          <span><strong id="mQueued">0</strong> na fila</span>
-          <span class="metric-err" id="mErrWrap" style="display:none;"><strong id="mErrors">0</strong> com erro</span>
-          <span>Média <strong id="mAvg">—</strong></span>
+        <div class="mini-title" id="miniTitle">Ouvindo Stremio</div>
+        <div class="mini-sub" id="miniSub">Média —</div>
+      </div>
+
+      <div class="addon-foot">
+        <button class="addon-foot-btn" onclick="copyManifest()">
+          <span>Copiar link do Stremio</span>
+          <span class="kbd">addon</span>
+        </button>
+        <div class="addon-foot-url" id="manifestUrl">${manifestUrl}</div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <div class="quickbar-wrap">
+        <div class="quickbar">
+          <input id="quickInput" placeholder="Cole o link do Stremio (Ctrl+V em qualquer lugar) ou digite o nome..." oninput="onQuickInput()" onkeydown="onQuickKey(event)" autocomplete="off" />
+          <span class="kbd">Ctrl+V</span>
+          <button class="btn btn-primary" id="quickGoBtn" onclick="triggerQuickTranslate()">Traduzir tudo</button>
         </div>
+        <div class="preview-drawer" id="previewDrawer"></div>
       </div>
 
-      <div class="stage-body">
-        <div>
-          <h2 class="stage-headline" id="stageHeadline">Pronto para traduzir</h2>
-          <p class="stage-subtitle" id="stageSubtitle">Dê play em qualquer episódio no Stremio ou dispare uma temporada inteira abaixo.</p>
-        </div>
-        <div class="stage-timecode" id="stageTimer">00:00</div>
-      </div>
-
-      <div class="stage-cue-line">
-        <span>Modelo: ${modelLabel}</span>
-        <span id="syncClock">Sincronizando...</span>
-      </div>
-      <div class="stage-rail" id="stageRail"></div>
-    </section>
-
-    <main class="workbench">
-      <aside>
-        <h3 class="panel-title">Traduzir série ou filme</h3>
-        <div class="control-box">
-          <div class="search-row">
-            <input class="field" id="qTitle" placeholder="Cole o link do Stremio (ou digite o nome)..." oninput="debouncedInput()" onkeydown="if(event.key==='Enter') handleEnter()" />
-          </div>
-          <div class="results-list" id="searchResults"></div>
-
-          <div class="season-form">
-            <div class="selected-summary" id="selectedSummary" style="display:none;"></div>
-            <div id="seasonPickerWrap" style="display:none;">
-              <label class="field-label" for="seasonSelect">Escopo</label>
-              <select class="field" id="seasonSelect" onchange="updateActionLabel()"></select>
+      <main class="content">
+        <!-- VIEW: QUEUE -->
+        <section class="view active" id="view-queue">
+          <div class="view-head">
+            <div>
+              <h2 class="view-title">Fila de tradução</h2>
+              <div class="view-sub" id="queueSummary">Acompanhe os episódios sendo traduzidos e abra os logs ao vivo.</div>
             </div>
-            <button class="btn btn-primary" id="translateBtn" onclick="triggerTranslateAll()">Traduzir tudo</button>
+            <div class="toolbar">
+              <div class="seg" role="tablist">
+                <button class="seg-btn active" data-filter="active" onclick="setQueueFilter('active')">Ativos</button>
+                <button class="seg-btn" data-filter="error" onclick="setQueueFilter('error')">Erros</button>
+                <button class="seg-btn" data-filter="done" onclick="setQueueFilter('done')">Concluídos</button>
+                <button class="seg-btn" data-filter="all" onclick="setQueueFilter('all')">Todos</button>
+              </div>
+              <button class="btn btn-ghost" id="retryErrorsBtn" style="display:none;" onclick="retryAllErrors()">Reenfileirar erros</button>
+              <button class="btn btn-danger" id="cancelAllBtn" style="display:none;" onclick="cancelAllJobs()">Cancelar tudo</button>
+              <button class="btn btn-ghost" id="clearJobsBtn" style="display:none;" onclick="clearInactiveJobs()">Limpar histórico</button>
+            </div>
           </div>
-        </div>
 
-        <div class="howto">
-          <p><strong>Dica:</strong> no Stremio, clique em compartilhar na página da série, copie o link e cole acima (também aceita link do IMDb ou nome).</p>
-          <p><strong>Instalar no Stremio:</strong> vá em Addons, clique em adicionar e cole o link lá do topo.</p>
-        </div>
-      </aside>
-
-      <div>
-        <section class="section-block">
-          <h3 class="panel-title">
-            <span>Fila de tradução</span>
-            <span class="queue-toolbar">
-              <span class="panel-count" id="queueCount"></span>
-              <button class="btn btn-danger-outline" id="cancelAllBtn" style="display:none;" onclick="cancelAllJobs()">Cancelar tudo</button>
-              <button class="btn btn-text" id="clearJobsBtn" style="display:none;" onclick="clearInactiveJobs()">Limpar histórico</button>
-            </span>
-          </h3>
-          <div id="queueWrap" class="empty-msg">Nenhuma tradução em andamento.</div>
+          <div class="active-grid" id="activeGrid" style="display:none;"></div>
+          <div id="queueListWrap"></div>
         </section>
 
-        <section class="section-block">
-          <h3 class="panel-title">
-            <span>Biblioteca traduzida</span>
-            <span class="panel-count" id="libraryCount"></span>
-          </h3>
-          <div id="libraryWrap" class="empty-msg">Nenhuma legenda salva ainda.</div>
+        <!-- VIEW: LIBRARY -->
+        <section class="view" id="view-library">
+          <div class="view-head">
+            <div>
+              <h2 class="view-title">Biblioteca traduzida</h2>
+              <div class="view-sub" id="libSummary">Legendas salvas no SQLite e servidas automaticamente no Stremio.</div>
+            </div>
+            <div class="toolbar">
+              <input class="lib-filter" id="libFilter" placeholder="Filtrar série ou episódio..." oninput="renderLibrary()" />
+            </div>
+          </div>
+          <div id="libraryWrap"></div>
         </section>
-      </div>
-    </main>
+
+        <!-- VIEW: SETTINGS -->
+        <section class="view" id="view-settings">
+          <div class="view-head">
+            <div>
+              <h2 class="view-title">Configurações</h2>
+              <div class="view-sub">Salvas no SQLite e aplicadas imediatamente sem reiniciar o servidor.</div>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Traduções simultâneas</div>
+                <div class="setting-help">Quantos episódios traduzir em paralelo na fila (padrão: 4).</div>
+              </div>
+              <div class="concurrency-picker" id="concurrencyPicker"></div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Modelo do OpenCode</div>
+                <div class="setting-help">Modelo usado nas traduções em texto integral.</div>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <select class="field" id="cfgModelSelect" onchange="onModelSelect()"></select>
+                <input class="field" id="cfgModelCustom" placeholder="provider/model (ex: opencode/deepseek-v4.1-flash-free)" />
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Idioma das legendas</div>
+                <div class="setting-help">Idioma final gerado para o Stremio.</div>
+              </div>
+              <select class="field" id="cfgLang">
+                <option value="pt-BR">Português (Brasil) — pt-BR</option>
+                <option value="pt-PT">Português (Portugal) — pt-PT</option>
+                <option value="es">Espanhol — es</option>
+                <option value="en">Inglês — en</option>
+                <option value="fr">Francês — fr</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Preferências de tradução</div>
+                <div class="setting-help">Como o texto integral é adaptado e disparado.</div>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <label class="toggle-row">
+                  <input type="checkbox" id="cfgHonorifics" />
+                  Remover honoríficos japoneses (-san, -chan, -kun, -senpai)
+                </label>
+                <label class="toggle-row">
+                  <input type="checkbox" id="cfgPrefetch" />
+                  Ao abrir um episódio no Stremio, traduzir o restante da temporada automaticamente
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Servidor local do Stremio</div>
+                <div class="setting-help">Usado para sincronia automática e extração de legendas embutidas em MKV.</div>
+              </div>
+              <input class="field" id="cfgStremioUrl" placeholder="http://127.0.0.1:11470" />
+            </div>
+
+            <div style="display:flex; align-items:center; gap:12px;">
+              <button class="btn btn-primary" onclick="saveSettings()">Salvar configurações</button>
+              <span class="view-sub" id="settingsSavedHint"></span>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status"></div>
@@ -728,9 +1030,19 @@ export function renderDashboard(config: AppConfig): string {
   <script>
     let latestState = null;
     let clockOffsetMs = 0;
-    let selectedShow = null;
-    let selectedMeta = null;
-    let searchDebounce = null;
+    let activeTab = 'queue';
+    let queueFilter = 'active';
+    let openLogIds = new Set();
+
+    // Quick-add state
+    let resolvedMeta = null;
+    let selectedScope = 'all';
+    let quickDebounce = null;
+    let quickMatches = [];
+
+    // Settings state
+    let settingsLoaded = false;
+    let selectedConcurrency = ${config.seasonConcurrency};
 
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -753,6 +1065,11 @@ export function renderDashboard(config: AppConfig): string {
       return m + 'm ' + String(s).padStart(2, '0') + 's';
     }
 
+    function fmtTs(ts) {
+      if (!ts) return '';
+      return new Date(ts).toLocaleTimeString('pt-BR', { hour12: false });
+    }
+
     function parseEpCode(videoId, season, episode) {
       if (season != null && episode != null) {
         return 'S' + String(season).padStart(2, '0') + 'E' + String(episode).padStart(2, '0');
@@ -762,6 +1079,16 @@ export function renderDashboard(config: AppConfig): string {
         return 'S' + String(parts[1]).padStart(2, '0') + 'E' + String(parts[2]).padStart(2, '0');
       }
       return 'Filme';
+    }
+
+    function posterUrl(imdbId) {
+      return 'https://images.metahub.space/poster/small/' + encodeURIComponent(imdbId) + '/img';
+    }
+
+    function parseLogs(raw) {
+      if (!raw) return [];
+      if (Array.isArray(raw)) return raw;
+      try { return JSON.parse(raw); } catch { return []; }
     }
 
     function showToast(msg) {
@@ -774,193 +1101,227 @@ export function renderDashboard(config: AppConfig): string {
 
     function copyManifest() {
       navigator.clipboard?.writeText(document.getElementById('manifestUrl').textContent);
-      showToast('Link do Stremio copiado');
+      showToast('Link do addon copiado');
     }
 
-    function looksLikeLinkOrId(val) {
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + tab));
+      if (tab === 'settings' && !settingsLoaded) loadSettings();
+      if (tab === 'library') renderLibrary();
+    }
+
+    function setQueueFilter(f) {
+      queueFilter = f;
+      document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
+      renderQueue();
+    }
+
+    /* -------- ZERO-FRICTION QUICK ADD (GLOBAL PASTE & SHORTCUTS) -------- */
+    function looksLikeLink(val) {
       return /(strem\.?io|imdb\.com|kitsu:\d+|\btt\d{6,10}\b)/i.test(val);
     }
 
-    function applyResolvedMeta(meta) {
-      selectedShow = { id: meta.id, type: meta.type, name: meta.name };
-      selectedMeta = meta;
-      const summary = document.getElementById('selectedSummary');
-      const pickerWrap = document.getElementById('seasonPickerWrap');
-      const select = document.getElementById('seasonSelect');
-      summary.style.display = 'block';
-      if (meta.type === 'movie') {
-        summary.innerHTML = '<strong>' + esc(meta.name) + '</strong> (Filme · original: ' + esc(meta.originalLang) + ')';
-        pickerWrap.style.display = 'none';
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        const inp = document.getElementById('quickInput');
+        inp.focus();
+        inp.select();
+      } else if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') {
+        e.preventDefault();
+        document.getElementById('quickInput').focus();
+      } else if (e.key === 'Escape') {
+        closePreview();
+      }
+    });
+
+    // Paste a Stremio link ANYWHERE on the page -> instantly resolve & ready for Enter!
+    document.addEventListener('paste', (e) => {
+      const active = document.activeElement;
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
+      const text = (e.clipboardData?.getData('text') || '').trim();
+      if (text && looksLikeLink(text)) {
+        e.preventDefault();
+        const inp = document.getElementById('quickInput');
+        inp.value = text;
+        inp.focus();
+        resolveQuickLink(text);
+      }
+    });
+
+    function closePreview() {
+      document.getElementById('previewDrawer').classList.remove('open');
+    }
+
+    function updateQuickButton() {
+      const btn = document.getElementById('quickGoBtn');
+      if (!resolvedMeta) {
+        btn.textContent = 'Traduzir tudo';
+        return;
+      }
+      if (resolvedMeta.type === 'movie') {
+        btn.textContent = 'Traduzir filme';
+        return;
+      }
+      if (selectedScope === 'all') {
+        btn.textContent = 'Traduzir tudo (' + resolvedMeta.totalEpisodes + ' eps)';
       } else {
-        const seasons = meta.seasons || [];
-        summary.innerHTML = '<strong>' + esc(meta.name) + '</strong> (' + seasons.length + (seasons.length === 1 ? ' temporada' : ' temporadas') + ', ' + meta.totalEpisodes + ' episódios · original: ' + esc(meta.originalLang) + ')';
-        if (seasons.length > 0) {
-          let opts = '<option value="all">Todas as temporadas (' + meta.totalEpisodes + ' episódios)</option>';
-          for (const s of seasons) {
-            opts += '<option value="' + s.season + '">Temporada ' + s.season + ' (' + s.episodeCount + (s.episodeCount === 1 ? ' episódio' : ' episódios') + ')</option>';
-          }
-          select.innerHTML = opts;
-          pickerWrap.style.display = 'block';
-        } else {
-          pickerWrap.style.display = 'none';
-        }
+        btn.textContent = 'Traduzir T' + selectedScope;
       }
-      updateActionLabel();
     }
 
-    function debouncedInput() {
-      clearTimeout(searchDebounce);
-      const q = document.getElementById('qTitle').value.trim();
-      if (!q) {
-        selectedShow = null;
-        selectedMeta = null;
-        document.getElementById('searchResults').innerHTML = '';
-        document.getElementById('selectedSummary').style.display = 'none';
-        document.getElementById('seasonPickerWrap').style.display = 'none';
-        updateActionLabel();
+    function onQuickInput() {
+      clearTimeout(quickDebounce);
+      const val = document.getElementById('quickInput').value.trim();
+      if (!val) {
+        resolvedMeta = null;
+        selectedScope = 'all';
+        closePreview();
+        updateQuickButton();
         return;
       }
-      if (looksLikeLinkOrId(q)) {
-        document.getElementById('searchResults').innerHTML = '';
-        searchDebounce = setTimeout(() => resolveLink(q), 120);
-        return;
+      if (looksLikeLink(val)) {
+        quickDebounce = setTimeout(() => resolveQuickLink(val), 80);
+      } else if (val.length >= 2) {
+        quickDebounce = setTimeout(() => searchQuickName(val), 280);
       }
-      if (q.length < 2) {
-        document.getElementById('searchResults').innerHTML = '';
-        return;
-      }
-      searchDebounce = setTimeout(() => searchShow(), 320);
     }
 
-    async function resolveLink(input) {
-      const summary = document.getElementById('selectedSummary');
-      const pickerWrap = document.getElementById('seasonPickerWrap');
-      summary.style.display = 'block';
-      summary.textContent = 'Identificando link do Stremio...';
-      pickerWrap.style.display = 'none';
+    async function onQuickKey(e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      clearTimeout(quickDebounce);
+      const val = document.getElementById('quickInput').value.trim();
+      if (!val) return;
+      if (resolvedMeta) {
+        return triggerQuickTranslate();
+      }
+      if (looksLikeLink(val)) {
+        await resolveQuickLink(val);
+        if (resolvedMeta) return triggerQuickTranslate();
+      } else {
+        await triggerQuickTranslate();
+      }
+    }
+
+    function renderResolvedPreview(meta) {
+      resolvedMeta = meta;
+      selectedScope = 'all';
+      const drawer = document.getElementById('previewDrawer');
+      const seasons = meta.seasons || [];
+      let chipsHtml = '';
+      if (meta.type !== 'movie' && seasons.length > 0) {
+        chipsHtml = '<div class="scope-chips">' +
+          '<button class="scope-chip selected" data-scope="all" onclick="pickScope(\\'all\\')">Todas (' + meta.totalEpisodes + ' eps)</button>' +
+          seasons.map(s =>
+            '<button class="scope-chip" data-scope="' + s.season + '" onclick="pickScope(' + s.season + ')">T' + s.season + ' (' + s.episodeCount + ')</button>'
+          ).join('') +
+        '</div>';
+      }
+      drawer.innerHTML =
+        '<div class="preview-resolved">' +
+          '<img class="preview-poster" src="' + posterUrl(meta.id) + '" alt="" onerror="this.style.visibility=\\'hidden\\'" />' +
+          '<div class="preview-info">' +
+            '<div class="preview-name">' + esc(meta.name) + '</div>' +
+            '<div class="preview-meta">' +
+              (meta.type === 'movie' ? 'Filme' : seasons.length + (seasons.length === 1 ? ' temporada' : ' temporadas') + ', ' + meta.totalEpisodes + ' episódios') +
+              ' · idioma original: ' + esc(meta.originalLang) +
+            '</div>' +
+            chipsHtml +
+          '</div>' +
+          '<button class="btn btn-ghost" onclick="clearQuick()">Limpar</button>' +
+        '</div>';
+      drawer.classList.add('open');
+      updateQuickButton();
+    }
+
+    function pickScope(sc) {
+      selectedScope = sc;
+      document.querySelectorAll('.scope-chip').forEach(el => {
+        el.classList.toggle('selected', String(el.dataset.scope) === String(sc));
+      });
+      updateQuickButton();
+    }
+
+    function clearQuick() {
+      document.getElementById('quickInput').value = '';
+      resolvedMeta = null;
+      selectedScope = 'all';
+      closePreview();
+      updateQuickButton();
+    }
+
+    async function resolveQuickLink(input) {
+      const drawer = document.getElementById('previewDrawer');
+      drawer.innerHTML = '<div class="preview-meta">Identificando link do Stremio...</div>';
+      drawer.classList.add('open');
       try {
         const res = await fetch('/api/resolve?input=' + encodeURIComponent(input));
         const data = await res.json();
         if (data.resolved) {
-          applyResolvedMeta(data.resolved);
+          renderResolvedPreview(data.resolved);
         } else {
-          selectedShow = null;
-          selectedMeta = null;
-          summary.innerHTML = '<span class="q-err">Não consegui identificar esse link. Tente copiar o link da página da série no Stremio ou o link do IMDb.</span>';
-          updateActionLabel();
+          resolvedMeta = null;
+          drawer.innerHTML = '<div class="job-err">Não consegui identificar esse link. Tente copiar o link de compartilhar da página da série no Stremio.</div>';
+          updateQuickButton();
         }
       } catch (e) {
-        summary.innerHTML = '<span class="q-err">Erro ao ler link: ' + esc(e.message) + '</span>';
+        drawer.innerHTML = '<div class="job-err">Erro ao resolver link: ' + esc(e.message) + '</div>';
       }
     }
 
-    async function handleEnter() {
-      clearTimeout(searchDebounce);
-      const q = document.getElementById('qTitle').value.trim();
-      if (!q) return;
-      if (looksLikeLinkOrId(q)) {
-        if (!selectedShow) await resolveLink(q);
-        if (selectedShow) return triggerTranslateAll();
-        return;
-      }
-      if (selectedShow && selectedShow.name.toLowerCase() === q.toLowerCase()) {
-        return triggerTranslateAll();
-      }
-      await searchShow();
-    }
-
-    function updateActionLabel() {
-      const btn = document.getElementById('translateBtn');
-      if (!selectedShow) {
-        btn.textContent = 'Traduzir tudo';
-        return;
-      }
-      if (selectedShow.type === 'movie') {
-        btn.textContent = 'Traduzir filme';
-        return;
-      }
-      const val = document.getElementById('seasonSelect').value;
-      if (!val || val === 'all') {
-        const total = selectedMeta ? selectedMeta.totalEpisodes : null;
-        btn.textContent = total ? 'Traduzir tudo (' + total + ' eps)' : 'Traduzir tudo';
-      } else {
-        btn.textContent = 'Traduzir Temporada ' + val;
-      }
-    }
-
-    async function searchShow() {
-      const q = document.getElementById('qTitle').value.trim();
-      if (!q) return;
-      const box = document.getElementById('searchResults');
-      box.innerHTML = '<span class="result-meta">Buscando títulos...</span>';
+    async function searchQuickName(q) {
+      const drawer = document.getElementById('previewDrawer');
+      drawer.innerHTML = '<div class="preview-meta">Buscando títulos...</div>';
+      drawer.classList.add('open');
       try {
         const res = await fetch('/api/search?q=' + encodeURIComponent(q));
         const data = await res.json();
-        const items = data.matches || [];
-        window._searchMatches = items;
-        if (!items.length) {
-          box.innerHTML = '<span class="result-meta">Nada encontrado para "' + esc(q) + '".</span>';
+        quickMatches = data.matches || [];
+        resolvedMeta = null;
+        updateQuickButton();
+        if (!quickMatches.length) {
+          drawer.innerHTML = '<div class="preview-meta">Nenhum título encontrado para "' + esc(q) + '".</div>';
           return;
         }
-        box.innerHTML = items.map((m, idx) =>
-          '<button class="result-item' + (selectedShow && selectedShow.id === m.id ? ' selected' : '') + '" onclick="selectShow(' + idx + ')">' +
-            '<span>' + esc(m.name) + '</span>' +
-            '<span class="result-meta">' + esc(m.year || (m.type === 'movie' ? 'Filme' : 'Série')) + '</span>' +
+        drawer.innerHTML = '<div class="search-picks">' + quickMatches.slice(0, 6).map((m, idx) =>
+          '<button class="pick-btn" onclick="selectQuickMatch(' + idx + ')">' +
+            '<img class="pick-thumb" src="' + posterUrl(m.id) + '" alt="" onerror="this.style.visibility=\\'hidden\\'" />' +
+            '<div style="min-width:0;">' +
+              '<div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(m.name) + '</div>' +
+              '<div class="pick-sub">' + esc(m.type === 'movie' ? 'Filme' : 'Série') + (m.year ? ' · ' + esc(m.year) : '') + '</div>' +
+            '</div>' +
           '</button>'
-        ).join('');
+        ).join('') + '</div>';
       } catch (e) {
-        box.innerHTML = '<span class="q-err">Não foi possível buscar agora: ' + esc(e.message) + '</span>';
+        drawer.innerHTML = '<div class="job-err">Erro na busca: ' + esc(e.message) + '</div>';
       }
     }
 
-    async function selectShow(idx) {
-      const m = (window._searchMatches || [])[idx];
+    async function selectQuickMatch(idx) {
+      const m = quickMatches[idx];
       if (!m) return;
-      selectedShow = m;
-      selectedMeta = null;
-      document.querySelectorAll('.result-item').forEach((el, i) => {
-        el.classList.toggle('selected', i === idx);
-      });
-
-      const summary = document.getElementById('selectedSummary');
-      const pickerWrap = document.getElementById('seasonPickerWrap');
-      const select = document.getElementById('seasonSelect');
-      summary.style.display = 'block';
-      summary.innerHTML = 'Carregando temporadas de <strong>' + esc(m.name) + '</strong>...';
-      pickerWrap.style.display = 'none';
-      updateActionLabel();
-
-      try {
-        const res = await fetch('/api/meta/' + encodeURIComponent(m.type) + '/' + encodeURIComponent(m.id));
-        const meta = await res.json();
-        applyResolvedMeta(meta);
-      } catch (e) {
-        summary.innerHTML = '<span class="q-err">Falha ao carregar temporadas: ' + esc(e.message) + '</span>';
-      }
+      const drawer = document.getElementById('previewDrawer');
+      drawer.innerHTML = '<div class="preview-meta">Carregando temporadas de ' + esc(m.name) + '...</div>';
+      const res = await fetch('/api/meta/' + encodeURIComponent(m.type) + '/' + encodeURIComponent(m.id));
+      const meta = await res.json();
+      renderResolvedPreview(meta);
     }
 
-    async function triggerTranslateAll() {
-      const btn = document.getElementById('translateBtn');
-      const q = document.getElementById('qTitle').value.trim();
-      if (!selectedShow && !q) {
-        showToast('Digite o nome de uma série ou filme primeiro');
-        document.getElementById('qTitle').focus();
+    async function triggerQuickTranslate() {
+      const btn = document.getElementById('quickGoBtn');
+      const val = document.getElementById('quickInput').value.trim();
+      if (!resolvedMeta && !val) {
+        document.getElementById('quickInput').focus();
         return;
       }
-
       btn.disabled = true;
       try {
-        const payload = selectedShow
-          ? {
-              imdbId: selectedShow.id,
-              mediaType: selectedShow.type,
-              season: selectedShow.type === 'movie'
-                ? 'all'
-                : (document.getElementById('seasonSelect').value === 'all' || !document.getElementById('seasonSelect').value
-                    ? 'all'
-                    : Number(document.getElementById('seasonSelect').value)),
-            }
-          : { query: q, season: 'all' };
+        const payload = resolvedMeta
+          ? { imdbId: resolvedMeta.id, mediaType: resolvedMeta.type, season: resolvedMeta.type === 'movie' ? 'all' : selectedScope }
+          : { query: val, season: 'all' };
 
         const res = await fetch('/api/translate/show', {
           method: 'POST',
@@ -972,16 +1333,24 @@ export function renderDashboard(config: AppConfig): string {
           showToast(data.error || 'Falha ao enfileirar');
         } else {
           const n = data.enqueued ? data.enqueued.length : 0;
-          if (n > 0) {
-            showToast(data.showTitle + ': ' + n + (n === 1 ? ' episódio adicionado à fila' : ' episódios adicionados à fila'));
-          } else {
-            showToast(data.showTitle + ': todos os episódios já estão traduzidos');
-          }
+          showToast(n > 0
+            ? data.showTitle + ': ' + n + (n === 1 ? ' episódio na fila' : ' episódios na fila')
+            : data.showTitle + ': todos os episódios já estão traduzidos');
+          clearQuick();
+          switchTab('queue');
+          setQueueFilter('active');
           refresh();
         }
       } finally {
         btn.disabled = false;
       }
+    }
+
+    /* -------- QUEUE ACTIONS -------- */
+    function toggleLog(videoId) {
+      if (openLogIds.has(videoId)) openLogIds.delete(videoId);
+      else openLogIds.add(videoId);
+      renderQueue();
     }
 
     async function cancelJob(videoId) {
@@ -994,7 +1363,7 @@ export function renderDashboard(config: AppConfig): string {
       const res = await fetch('/api/jobs/cancel-all', { method: 'POST' });
       const data = await res.json();
       const total = (data.cancelledQueued || 0) + (data.cancelledRunning || 0);
-      showToast(total > 0 ? total + ' traduções canceladas' : 'Nada em andamento para cancelar');
+      showToast(total > 0 ? total + ' traduções canceladas' : 'Nada em andamento');
       refresh();
     }
 
@@ -1004,9 +1373,19 @@ export function renderDashboard(config: AppConfig): string {
       refresh();
     }
 
+    async function retryAllErrors() {
+      const jobs = (latestState?.jobs || []).filter(j => j.status === 'error');
+      for (const j of jobs) {
+        await fetch('/api/jobs/' + encodeURIComponent(j.video_id) + '/retry', { method: 'POST' });
+      }
+      showToast(jobs.length + ' episódios reenfileirados');
+      setQueueFilter('active');
+      refresh();
+    }
+
     async function clearInactiveJobs() {
       await fetch('/api/jobs', { method: 'DELETE' });
-      showToast('Histórico limpo');
+      showToast('Histórico da fila limpo');
       refresh();
     }
 
@@ -1016,154 +1395,293 @@ export function renderDashboard(config: AppConfig): string {
       refresh();
     }
 
-    function render() {
+    /* -------- RENDERERS -------- */
+    function renderSidebar() {
       if (!latestState) return;
       const now = Date.now() + clockOffsetMs;
       const jobs = latestState.jobs || [];
       const subs = latestState.subtitles || [];
-
       const running = jobs.filter(j => j.status === 'running');
       const queued = jobs.filter(j => j.status === 'queued');
       const errored = jobs.filter(j => j.status === 'error');
-      const inactive = jobs.filter(j => j.status !== 'running' && j.status !== 'queued');
+
+      const activeTotal = running.length + queued.length;
+      const qPill = document.getElementById('navQueueCount');
+      qPill.textContent = String(activeTotal);
+      qPill.className = 'count-pill' + (activeTotal > 0 ? ' live' : '');
+
+      const errPill = document.getElementById('navErrCount');
+      errPill.textContent = String(errored.length);
+      errPill.style.display = errored.length > 0 ? 'inline-block' : 'none';
+
+      document.getElementById('navLibCount').textContent = String(subs.length);
+      if (latestState.config) {
+        document.getElementById('sideLang').textContent = 'Stremio · ' + latestState.config.targetLang;
+      }
+
       const timed = subs.filter(s => s.duration_ms != null && s.duration_ms > 0);
       const avgMs = timed.length ? timed.reduce((a, b) => a + b.duration_ms, 0) / timed.length : null;
 
-      document.getElementById('mSaved').textContent = String(subs.length);
-      document.getElementById('mQueued').textContent = String(queued.length);
-      document.getElementById('mAvg').textContent = fmtHuman(avgMs);
-      document.getElementById('mErrors').textContent = String(errored.length);
-      document.getElementById('mErrWrap').style.display = errored.length > 0 ? 'inline' : 'none';
-
-      document.getElementById('cancelAllBtn').style.display = (running.length + queued.length) > 0 ? 'inline-flex' : 'none';
-      document.getElementById('clearJobsBtn').style.display = inactive.length > 0 ? 'inline-flex' : 'none';
-
-      // Update Hero Stage
-      const statusEl = document.getElementById('stageStatus');
-      const dotEl = document.getElementById('stageDot');
-      const statusText = document.getElementById('stageStatusText');
-      const headline = document.getElementById('stageHeadline');
-      const subtitle = document.getElementById('stageSubtitle');
-      const timerEl = document.getElementById('stageTimer');
-      const railEl = document.getElementById('stageRail');
+      const dot = document.getElementById('miniDot');
+      const st = document.getElementById('miniStateText');
+      const tm = document.getElementById('miniTimer');
+      const mt = document.getElementById('miniTitle');
+      const ms = document.getElementById('miniSub');
 
       if (running.length > 0) {
         const cur = running[0];
         const elapsed = cur.started_at ? Math.max(0, now - cur.started_at) : 0;
-        statusEl.className = 'stage-status';
-        dotEl.className = 'status-dot live';
-        statusText.textContent = running.length > 1
-          ? 'Traduzindo ' + running.length + ' episódios em paralelo'
-          : 'Traduzindo agora';
-        headline.textContent = (cur.show_title || cur.video_id) + ' ' + parseEpCode(cur.video_id);
-        subtitle.textContent = queued.length > 0
-          ? 'Mais ' + queued.length + ' episódios aguardando na fila.' + (errored.length ? ' (' + errored.length + ' com erro)' : '')
-          : 'Traduzindo texto integral do idioma original e salvando no SQLite.';
-        timerEl.textContent = fmtClock(elapsed);
-        railEl.className = 'stage-rail active';
-      } else if (errored.length > 0) {
-        const lastErr = errored[0];
-        statusEl.className = 'stage-status warn';
-        dotEl.className = 'status-dot';
-        statusText.textContent = errored.length === 1 ? '1 episódio falhou na fila' : errored.length + ' episódios falharam na fila';
-        headline.textContent = (lastErr.show_title || lastErr.video_id) + ' ' + parseEpCode(lastErr.video_id);
-        subtitle.textContent = lastErr.error || 'Erro ao traduzir este episódio. Veja detalhes na fila abaixo.';
-        timerEl.textContent = lastErr.duration_ms ? fmtClock(lastErr.duration_ms) : '00:00';
-        railEl.className = 'stage-rail';
+        dot.className = 'mini-dot live';
+        st.textContent = running.length > 1 ? running.length + ' em paralelo' : 'Traduzindo';
+        tm.textContent = fmtClock(elapsed);
+        tm.className = 'mono-time live';
+        mt.textContent = (cur.show_title || cur.video_id) + ' ' + parseEpCode(cur.video_id);
+        ms.textContent = queued.length ? '+' + queued.length + ' aguardando na fila' : 'Média ' + fmtHuman(avgMs);
       } else {
-        statusEl.className = 'stage-status idle';
-        dotEl.className = 'status-dot';
-        statusText.textContent = 'Pronto e ouvindo o Stremio';
-        if (subs.length > 0) {
-          const last = subs[0];
-          headline.textContent = last.show_title || 'Biblioteca pronta';
-          subtitle.textContent = 'Última legenda pronta: ' + parseEpCode(last.video_id, last.season, last.episode) +
-            ' (' + last.cue_count + ' falas' + (last.duration_ms ? ', traduzida em ' + fmtHuman(last.duration_ms) : '') + ').';
-          timerEl.textContent = last.duration_ms ? fmtClock(last.duration_ms) : fmtClock(0);
-        } else {
-          headline.textContent = 'Nenhuma legenda traduzida ainda';
-          subtitle.textContent = 'Dê play em qualquer episódio no Stremio ou digite o nome ao lado para traduzir tudo.';
-          timerEl.textContent = '00:00';
-        }
-        railEl.className = 'stage-rail';
+        dot.className = 'mini-dot';
+        st.textContent = 'Pronto';
+        tm.textContent = '';
+        mt.textContent = 'Ouvindo o Stremio';
+        ms.textContent = subs.length + ' salvas · média ' + fmtHuman(avgMs);
       }
+    }
 
-      // Render Queue
-      const queueWrap = document.getElementById('queueWrap');
-      document.getElementById('queueCount').textContent = jobs.length ? jobs.length + ' registros' : '';
-      if (!jobs.length) {
-        queueWrap.className = 'empty-msg';
-        queueWrap.textContent = 'Nenhuma tradução na fila. Quando você abrir um episódio no Stremio ou disparar uma série, o progresso aparece aqui ao vivo.';
-      } else {
-        queueWrap.className = 'queue-list';
-        queueWrap.innerHTML = jobs.map(j => {
-          const isRunning = j.status === 'running';
-          const isQueued = j.status === 'queued';
-          const isError = j.status === 'error';
-          const isCancelled = j.status === 'cancelled';
-          const elapsed = isRunning && j.started_at ? Math.max(0, now - j.started_at) : j.duration_ms;
-          const label = isRunning ? 'Traduzindo'
-            : isQueued ? 'Na fila'
-            : j.status === 'done' ? 'Concluído'
-            : isCancelled ? 'Cancelado' : 'Erro';
-          const actionBtn = (isRunning || isQueued)
-            ? '<button class="btn btn-mini-cancel" onclick="cancelJob(\\'' + esc(j.video_id) + '\\')">Cancelar</button>'
-            : (isError || isCancelled)
-              ? '<button class="btn btn-mini" onclick="retryJob(\\'' + esc(j.video_id) + '\\')">Tentar de novo</button>'
-              : '';
-          return '<div class="queue-row">' +
-            '<div>' +
-              '<div class="q-title">' + esc(j.show_title || j.video_id) + ' ' + esc(parseEpCode(j.video_id)) + '</div>' +
-              '<div class="q-sub">' + esc(j.video_id) + '</div>' +
-              (j.error && isError ? '<div class="q-err">' + esc(j.error) + '</div>' : '') +
+    function renderQueue() {
+      if (!latestState) return;
+      const now = Date.now() + clockOffsetMs;
+      const jobs = latestState.jobs || [];
+      const running = jobs.filter(j => j.status === 'running');
+      const queued = jobs.filter(j => j.status === 'queued');
+      const errored = jobs.filter(j => j.status === 'error');
+      const inactive = jobs.filter(j => j.status !== 'running' && j.status !== 'queued');
+
+      const conc = latestState.config?.seasonConcurrency || 4;
+      document.getElementById('queueSummary').textContent =
+        running.length > 0
+          ? running.length + ' de até ' + conc + ' slots ativos · ' + queued.length + ' aguardando na fila' + (errored.length ? ' · ' + errored.length + ' com erro' : '')
+          : (errored.length ? errored.length + ' episódios com erro · ' : '') + 'Limite atual: ' + conc + ' traduções simultâneas (ajustável em Configurações).';
+
+      document.getElementById('cancelAllBtn').style.display = (running.length + queued.length) > 0 ? 'inline-flex' : 'none';
+      document.getElementById('retryErrorsBtn').style.display = errored.length > 0 ? 'inline-flex' : 'none';
+      document.getElementById('clearJobsBtn').style.display = inactive.length > 0 ? 'inline-flex' : 'none';
+
+      // Active Parallel Strip
+      const grid = document.getElementById('activeGrid');
+      if (running.length > 0 && (queueFilter === 'active' || queueFilter === 'all')) {
+        grid.style.display = 'grid';
+        grid.innerHTML = running.map(j => {
+          const elapsed = j.started_at ? Math.max(0, now - j.started_at) : 0;
+          const logs = parseLogs(j.logs);
+          const lastLog = logs.length ? logs[logs.length - 1].msg : 'Preparando...';
+          const isOpen = openLogIds.has(j.video_id);
+          return '<div class="active-card">' +
+            '<div class="ac-top">' +
+              '<span class="ac-ep">' + esc(parseEpCode(j.video_id)) + '</span>' +
+              '<span class="ac-timer">' + fmtClock(elapsed) + '</span>' +
             '</div>' +
-            '<span class="pill pill-' + esc(j.status) + '">' + label + '</span>' +
-            '<span class="timecode' + (isRunning ? ' active' : '') + '">' + (isRunning ? fmtClock(elapsed) : fmtHuman(elapsed)) + '</span>' +
-            '<div>' + actionBtn + '</div>' +
+            '<div class="ac-title">' + esc(j.show_title || j.video_id) + '</div>' +
+            '<div class="ac-log" title="' + esc(lastLog) + '">' + esc(lastLog) + '</div>' +
+            '<div class="ac-actions">' +
+              '<button class="btn btn-xs' + (isOpen ? ' open' : '') + '" onclick="toggleLog(\\'' + esc(j.video_id) + '\\')">Logs (' + logs.length + ')</button>' +
+              '<button class="btn btn-danger" onclick="cancelJob(\\'' + esc(j.video_id) + '\\')">Cancelar</button>' +
+            '</div>' +
           '</div>';
         }).join('');
+      } else {
+        grid.style.display = 'none';
       }
 
-      // Render Library grouped by Show
-      const libWrap = document.getElementById('libraryWrap');
-      document.getElementById('libraryCount').textContent = subs.length ? subs.length + ' legendas' : '';
-      if (!subs.length) {
-        libWrap.className = 'empty-msg';
-        libWrap.textContent = 'Suas legendas traduzidas ficam salvas aqui no SQLite e aparecem automaticamente no Stremio.';
-      } else {
-        const groups = new Map();
-        for (const s of subs) {
-          const key = s.imdb_id || s.video_id;
-          if (!groups.has(key)) groups.set(key, { title: s.show_title || key, items: [] });
-          groups.get(key).items.push(s);
-        }
-        libWrap.className = '';
-        let html = '';
-        for (const [, g] of groups) {
-          g.items.sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0));
-          html += '<div class="show-group">' +
-            '<div class="show-header">' +
-              '<h4 class="show-name">' + esc(g.title) + '</h4>' +
-              '<span class="show-count">' + g.items.length + (g.items.length === 1 ? ' episódio' : ' episódios') + '</span>' +
-            '</div>' +
-            g.items.map(s => {
-              const ep = parseEpCode(s.video_id, s.season, s.episode);
-              const srcLabel = s.source_kind === 'embedded' ? s.source_lang + ' embutida' : s.source_lang + ' original';
-              const syncLabel = Number(s.sync_offset) !== 0 ? ', ajuste ' + (s.sync_offset > 0 ? '+' : '') + Number(s.sync_offset).toFixed(2) + 's' : '';
-              return '<div class="ep-row">' +
-                '<span class="ep-code">' + esc(ep) + '</span>' +
-                '<span class="ep-info">' + esc(srcLabel) + ', ' + esc(s.cue_count) + ' falas' + esc(syncLabel) + '</span>' +
-                '<span class="timecode">' + fmtHuman(s.duration_ms) + '</span>' +
-                '<div class="ep-actions">' +
-                  '<a href="/srt/' + encodeURIComponent(s.video_id) + '.srt" target="_blank">Baixar .srt</a>' +
-                  '<button class="btn btn-remove" onclick="deleteSub(\\'' + esc(s.video_id) + '\\')">Remover</button>' +
-                '</div>' +
-              '</div>';
-            }).join('') +
-          '</div>';
-        }
-        libWrap.innerHTML = html;
+      // Filtered list
+      let filtered = jobs;
+      if (queueFilter === 'active') filtered = jobs.filter(j => j.status === 'running' || j.status === 'queued');
+      else if (queueFilter === 'error') filtered = jobs.filter(j => j.status === 'error' || j.status === 'cancelled');
+      else if (queueFilter === 'done') filtered = jobs.filter(j => j.status === 'done');
+
+      const wrap = document.getElementById('queueListWrap');
+      if (!filtered.length) {
+        const msg = queueFilter === 'active'
+          ? 'Nada rodando agora. Cole um link do Stremio (Ctrl+V em qualquer lugar) para disparar uma série inteira.'
+          : queueFilter === 'error'
+            ? 'Nenhum erro ou cancelamento registrado.'
+            : 'Nenhum registro neste filtro.';
+        wrap.innerHTML = '<div class="empty">' + msg + '</div>';
+        return;
       }
+
+      wrap.innerHTML = '<div class="list-wrap">' + filtered.map(j => {
+        const isRunning = j.status === 'running';
+        const isQueued = j.status === 'queued';
+        const isError = j.status === 'error';
+        const isCancelled = j.status === 'cancelled';
+        const elapsed = isRunning && j.started_at ? Math.max(0, now - j.started_at) : j.duration_ms;
+        const logs = parseLogs(j.logs);
+        const lastLog = logs.length ? logs[logs.length - 1].msg : '';
+        const isOpen = openLogIds.has(j.video_id);
+        const pillText = isRunning ? 'Traduzindo' : isQueued ? 'Na fila' : j.status === 'done' ? 'Pronto' : isCancelled ? 'Cancelado' : 'Erro';
+
+        const logHtml = isOpen
+          ? '<div class="log-box">' +
+              (logs.length
+                ? logs.map(l => '<div class="log-line"><span class="log-ts">' + esc(fmtTs(l.at)) + '</span><span class="log-msg' + (l.msg.startsWith('Erro:') ? ' is-err' : '') + '">' + esc(l.msg) + '</span></div>').join('')
+                : '<div class="log-line"><span class="log-ts">--:--:--</span><span class="log-msg">Aguardando início da tradução...</span></div>') +
+            '</div>'
+          : '';
+
+        return '<div class="job-item">' +
+          '<div class="job-row">' +
+            '<span class="ep-code' + (isRunning ? ' gold' : '') + '">' + esc(parseEpCode(j.video_id)) + '</span>' +
+            '<div class="job-main">' +
+              '<div class="job-name">' + esc(j.show_title || j.video_id) + '</div>' +
+              (isError && j.error
+                ? '<div class="job-err">' + esc(j.error) + '</div>'
+                : (lastLog ? '<div class="job-lastlog">' + esc(lastLog) + '</div>' : '')) +
+            '</div>' +
+            '<span class="pill pill-' + esc(j.status) + '">' + pillText + '</span>' +
+            '<span class="mono-time' + (isRunning ? ' live' : '') + '">' + (isRunning ? fmtClock(elapsed) : fmtHuman(elapsed)) + '</span>' +
+            '<div class="row-actions">' +
+              '<button class="btn btn-xs' + (isOpen ? ' open' : '') + '" onclick="toggleLog(\\'' + esc(j.video_id) + '\\')">Logs' + (logs.length ? ' (' + logs.length + ')' : '') + '</button>' +
+              ((isRunning || isQueued)
+                ? '<button class="btn btn-danger" onclick="cancelJob(\\'' + esc(j.video_id) + '\\')">Cancelar</button>'
+                : (isError || isCancelled)
+                  ? '<button class="btn btn-xs" onclick="retryJob(\\'' + esc(j.video_id) + '\\')">Tentar de novo</button>'
+                  : '') +
+            '</div>' +
+          '</div>' +
+          logHtml +
+        '</div>';
+      }).join('') + '</div>';
+    }
+
+    function renderLibrary() {
+      if (!latestState) return;
+      const q = (document.getElementById('libFilter')?.value || '').trim().toLowerCase();
+      const subs = (latestState.subtitles || []).filter(s => {
+        if (!q) return true;
+        return (s.show_title || '').toLowerCase().includes(q) || (s.video_id || '').toLowerCase().includes(q);
+      });
+
+      document.getElementById('libSummary').textContent =
+        subs.length + (subs.length === 1 ? ' legenda salva no SQLite' : ' legendas salvas no SQLite') + ' — disponíveis automaticamente no Stremio.';
+
+      const wrap = document.getElementById('libraryWrap');
+      if (!subs.length) {
+        wrap.innerHTML = '<div class="empty">Nenhuma legenda encontrada. Cole um link do Stremio na barra acima para traduzir uma série inteira.</div>';
+        return;
+      }
+
+      const groups = new Map();
+      for (const s of subs) {
+        const key = s.imdb_id || s.video_id;
+        if (!groups.has(key)) groups.set(key, { imdbId: key, title: s.show_title || key, items: [] });
+        groups.get(key).items.push(s);
+      }
+
+      let html = '';
+      for (const [, g] of groups) {
+        g.items.sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0));
+        const timed = g.items.filter(x => x.duration_ms != null && x.duration_ms > 0);
+        const avg = timed.length ? timed.reduce((a, b) => a + b.duration_ms, 0) / timed.length : null;
+
+        html += '<div class="show-section">' +
+          '<img class="show-poster" src="' + posterUrl(g.imdbId) + '" alt="" onerror="this.style.visibility=\\'hidden\\'" />' +
+          '<div>' +
+            '<div class="show-head">' +
+              '<h3 class="show-title">' + esc(g.title) + '</h3>' +
+              '<span class="show-stats">' + g.items.length + (g.items.length === 1 ? ' episódio' : ' episódios') + (avg ? ' · média ' + fmtHuman(avg) : '') + '</span>' +
+            '</div>' +
+            '<div class="ep-list">' +
+              g.items.map(s => {
+                const ep = parseEpCode(s.video_id, s.season, s.episode);
+                const src = s.source_kind === 'embedded' ? s.source_lang + ' embutida' : s.source_lang + ' original';
+                const sync = Number(s.sync_offset) !== 0 ? ' · sync ' + (s.sync_offset > 0 ? '+' : '') + Number(s.sync_offset).toFixed(2) + 's' : '';
+                return '<div class="ep-row">' +
+                  '<span class="ep-code gold">' + esc(ep) + '</span>' +
+                  '<span class="ep-meta">' + esc(src) + ' · ' + esc(s.cue_count) + ' falas' + esc(sync) + '</span>' +
+                  '<span class="mono-time">' + fmtHuman(s.duration_ms) + '</span>' +
+                  '<div class="ep-links">' +
+                    '<a href="/srt/' + encodeURIComponent(s.video_id) + '.srt" target="_blank">Baixar .srt</a>' +
+                    '<button class="btn btn-danger" onclick="deleteSub(\\'' + esc(s.video_id) + '\\')">Remover</button>' +
+                  '</div>' +
+                '</div>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }
+      wrap.innerHTML = html;
+    }
+
+    /* -------- SETTINGS -------- */
+    function renderConcurrencyPicker() {
+      const box = document.getElementById('concurrencyPicker');
+      box.innerHTML = [1, 2, 4, 6, 8, 12, 16, 24].map(n =>
+        '<button type="button" class="num-chip' + (selectedConcurrency === n ? ' active' : '') + '" onclick="pickConcurrency(' + n + ')">' + n + '</button>'
+      ).join('');
+    }
+
+    function pickConcurrency(n) {
+      selectedConcurrency = n;
+      renderConcurrencyPicker();
+    }
+
+    function onModelSelect() {
+      const sel = document.getElementById('cfgModelSelect').value;
+      if (sel) document.getElementById('cfgModelCustom').value = sel;
+    }
+
+    async function loadSettings() {
+      try {
+        const [cfgRes, modRes] = await Promise.all([fetch('/api/settings'), fetch('/api/models')]);
+        const cfg = await cfgRes.json();
+        const modData = await modRes.json();
+        const models = modData.models || [];
+
+        selectedConcurrency = cfg.seasonConcurrency || 4;
+        renderConcurrencyPicker();
+
+        const sel = document.getElementById('cfgModelSelect');
+        const list = models.includes(cfg.opencodeModel) ? models : [cfg.opencodeModel, ...models];
+        sel.innerHTML = list.map(m =>
+          '<option value="' + esc(m) + '"' + (m === cfg.opencodeModel ? ' selected' : '') + '>' + esc(m) + (m.includes('-free') ? ' (grátis)' : '') + '</option>'
+        ).join('');
+        document.getElementById('cfgModelCustom').value = cfg.opencodeModel || '';
+        document.getElementById('cfgLang').value = cfg.targetLang || 'pt-BR';
+        document.getElementById('cfgHonorifics').checked = Boolean(cfg.stripHonorifics);
+        document.getElementById('cfgPrefetch').checked = Boolean(cfg.prefetchSeason);
+        document.getElementById('cfgStremioUrl').value = cfg.stremioServerUrl || 'http://127.0.0.1:11470';
+        settingsLoaded = true;
+      } catch (e) {
+        showToast('Erro ao carregar configurações');
+      }
+    }
+
+    async function saveSettings() {
+      const payload = {
+        seasonConcurrency: selectedConcurrency,
+        opencodeModel: document.getElementById('cfgModelCustom').value.trim(),
+        targetLang: document.getElementById('cfgLang').value,
+        stripHonorifics: document.getElementById('cfgHonorifics').checked,
+        prefetchSeason: document.getElementById('cfgPrefetch').checked,
+        stremioServerUrl: document.getElementById('cfgStremioUrl').value.trim(),
+      };
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        showToast('Configurações salvas e aplicadas');
+        document.getElementById('settingsSavedHint').textContent = 'Salvo às ' + new Date().toLocaleTimeString('pt-BR');
+        refresh();
+      } else {
+        showToast('Erro ao salvar configurações');
+      }
+    }
+
+    function tick() {
+      if (!latestState) return;
+      renderSidebar();
+      if (activeTab === 'queue') renderQueue();
     }
 
     async function refresh() {
@@ -1172,16 +1690,18 @@ export function renderDashboard(config: AppConfig): string {
         const data = await res.json();
         latestState = data;
         if (data.serverNow) clockOffsetMs = data.serverNow - Date.now();
-        document.getElementById('syncClock').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR');
-        render();
+        renderSidebar();
+        if (activeTab === 'queue') renderQueue();
+        else if (activeTab === 'library') renderLibrary();
       } catch {
-        document.getElementById('syncClock').textContent = 'Sem conexão com o servidor';
+        document.getElementById('miniStateText').textContent = 'Offline';
       }
     }
 
+    renderConcurrencyPicker();
     refresh();
     setInterval(refresh, 2000);
-    setInterval(render, 1000);
+    setInterval(tick, 1000);
   </script>
 </body>
 </html>`;

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { loadConfig } from "./config";
+import { langToStremioCode, loadConfig, splitModelString } from "./config";
 import { SubtitleDB } from "./db";
 import { TranslationManager } from "./queue";
 import { getShowMeta } from "./sources";
@@ -9,19 +9,50 @@ import { renderDashboard } from "./ui";
 
 const config = loadConfig();
 const db = new SubtitleDB(config.dbPath);
+
+// Hydrate persisted user settings from SQLite over env defaults
+function applyPersistedSettings() {
+  const saved = db.getAllSettings();
+  if (saved.targetLang) {
+    config.targetLang = saved.targetLang;
+    config.stremioLangCode = saved.stremioLangCode || langToStremioCode(saved.targetLang);
+  }
+  if (saved.opencodeModel) {
+    const { provider, model } = splitModelString(saved.opencodeModel, config.opencodeProvider);
+    config.opencodeProvider = provider;
+    config.opencodeModel = model;
+  }
+  if (saved.seasonConcurrency) {
+    const n = Number(saved.seasonConcurrency);
+    if (Number.isInteger(n) && n >= 1 && n <= 24) config.seasonConcurrency = n;
+  }
+  if (saved.prefetchSeason !== undefined) {
+    config.prefetchSeason = saved.prefetchSeason === "true";
+  }
+  if (saved.stripHonorifics !== undefined) {
+    config.stripHonorifics = saved.stripHonorifics === "true";
+  }
+  if (saved.stremioServerUrl) {
+    config.stremioServerUrl = saved.stremioServerUrl.replace(/\/+$/, "");
+  }
+}
+applyPersistedSettings();
+
 const translator = new OpenCodeTranslator(config);
 const manager = new TranslationManager(config, db, translator);
 
-const manifest = {
-  id: `org.local.stremio.auto.sub.${config.stremioLangCode}`,
-  version: "1.0.0",
-  name: `Auto Subtitles (${config.targetLang})`,
-  description: `Automatic integral subtitle translator (${config.targetLang}) powered by OpenCode SDK + SQLite.`,
-  resources: ["subtitles"],
-  types: ["movie", "series", "anime"],
-  idPrefixes: ["tt", "kitsu"],
-  catalogs: [],
-};
+function buildManifest() {
+  return {
+    id: `org.local.stremio.auto.sub.${config.stremioLangCode}`,
+    version: "1.0.0",
+    name: `Auto Subtitles (${config.targetLang})`,
+    description: `Automatic integral subtitle translator (${config.targetLang}) powered by OpenCode SDK + SQLite.`,
+    resources: ["subtitles"],
+    types: ["movie", "series", "anime"],
+    idPrefixes: ["tt", "kitsu"],
+    catalogs: [],
+  };
+}
 
 const app = new Hono();
 
@@ -35,7 +66,7 @@ app.use(
 );
 
 app.get("/", (c) => c.html(renderDashboard(config)));
-app.get("/manifest.json", (c) => c.json(manifest));
+app.get("/manifest.json", (c) => c.json(buildManifest()));
 
 function parseExtraParams(extraRaw?: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -141,11 +172,125 @@ app.get("/api/health", (c) =>
 app.get("/api/status", (c) =>
   c.json({
     serverNow: Date.now(),
+    config: {
+      targetLang: config.targetLang,
+      stremioLangCode: config.stremioLangCode,
+      model: `${config.opencodeProvider}/${config.opencodeModel}`,
+      seasonConcurrency: config.seasonConcurrency,
+      prefetchSeason: config.prefetchSeason,
+      stripHonorifics: config.stripHonorifics,
+      stremioServerUrl: config.stremioServerUrl,
+      publicBaseUrl: config.publicBaseUrl,
+    },
     queue: manager.getQueueSummary(),
-    jobs: db.listJobs(80),
-    subtitles: db.listSubtitles(200),
+    jobs: db.listJobs(150),
+    subtitles: db.listSubtitles(300),
   })
 );
+
+app.get("/api/settings", (c) =>
+  c.json({
+    targetLang: config.targetLang,
+    stremioLangCode: config.stremioLangCode,
+    opencodeModel: `${config.opencodeProvider}/${config.opencodeModel}`,
+    seasonConcurrency: config.seasonConcurrency,
+    prefetchSeason: config.prefetchSeason,
+    stripHonorifics: config.stripHonorifics,
+    stremioServerUrl: config.stremioServerUrl,
+    publicBaseUrl: config.publicBaseUrl,
+  })
+);
+
+app.put("/api/settings", async (c) => {
+  const body = await c.req.json<{
+    targetLang?: string;
+    opencodeModel?: string;
+    seasonConcurrency?: number;
+    prefetchSeason?: boolean;
+    stripHonorifics?: boolean;
+    stremioServerUrl?: string;
+  }>();
+
+  if (body.targetLang && body.targetLang.trim()) {
+    const tl = body.targetLang.trim();
+    const code = langToStremioCode(tl);
+    config.targetLang = tl;
+    config.stremioLangCode = code;
+    db.setSetting("targetLang", tl);
+    db.setSetting("stremioLangCode", code);
+  }
+  if (body.opencodeModel && body.opencodeModel.trim()) {
+    const full = body.opencodeModel.trim();
+    const { provider, model } = splitModelString(full, config.opencodeProvider);
+    config.opencodeProvider = provider;
+    config.opencodeModel = model;
+    db.setSetting("opencodeModel", `${provider}/${model}`);
+  }
+  if (body.seasonConcurrency !== undefined) {
+    const n = Number(body.seasonConcurrency);
+    if (Number.isInteger(n) && n >= 1 && n <= 24) {
+      config.seasonConcurrency = n;
+      db.setSetting("seasonConcurrency", String(n));
+      manager.pump();
+    }
+  }
+  if (typeof body.prefetchSeason === "boolean") {
+    config.prefetchSeason = body.prefetchSeason;
+    db.setSetting("prefetchSeason", String(body.prefetchSeason));
+  }
+  if (typeof body.stripHonorifics === "boolean") {
+    config.stripHonorifics = body.stripHonorifics;
+    db.setSetting("stripHonorifics", String(body.stripHonorifics));
+  }
+  if (body.stremioServerUrl && body.stremioServerUrl.trim()) {
+    const u = body.stremioServerUrl.trim().replace(/\/+$/, "");
+    config.stremioServerUrl = u;
+    db.setSetting("stremioServerUrl", u);
+  }
+
+  return c.json({
+    saved: true,
+    settings: {
+      targetLang: config.targetLang,
+      stremioLangCode: config.stremioLangCode,
+      opencodeModel: `${config.opencodeProvider}/${config.opencodeModel}`,
+      seasonConcurrency: config.seasonConcurrency,
+      prefetchSeason: config.prefetchSeason,
+      stripHonorifics: config.stripHonorifics,
+      stremioServerUrl: config.stremioServerUrl,
+    },
+  });
+});
+
+let cachedModels: { at: number; models: string[] } | null = null;
+app.get("/api/models", async (c) => {
+  if (cachedModels && Date.now() - cachedModels.at < 300_000) {
+    return c.json({ models: cachedModels.models });
+  }
+  try {
+    const proc = Bun.spawn(["opencode", "models"], { stdout: "pipe", stderr: "pipe" });
+    const out = await new Response(proc.stdout).text();
+    await proc.exited;
+    const models = out
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.includes("/") && !l.startsWith(">") && !l.includes(" "));
+    if (models.length > 0) {
+      cachedModels = { at: Date.now(), models };
+      return c.json({ models });
+    }
+  } catch {
+    // ignore
+  }
+  return c.json({
+    models: [
+      "opencode/deepseek-v4.1-flash-free",
+      "opencode/flint-v1.1-free",
+      "opencode/hy4-flash-free",
+      "opencode/mimo-v2.6-flash-free",
+    ],
+  });
+});
 
 async function searchCinemeta(query: string) {
   const matches: Array<{ id: string; type: string; name: string; year?: string }> = [];

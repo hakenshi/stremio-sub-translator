@@ -31,24 +31,33 @@ const LANG_TO_STREMIO_CODE: Record<string, string> = {
   "ru": "rus",
 };
 
+export function langToStremioCode(targetLang: string): string {
+  return LANG_TO_STREMIO_CODE[targetLang.toLowerCase()] || "pob";
+}
+
+export function splitModelString(fullModel: string, fallbackProvider = "opencode"): {
+  provider: string;
+  model: string;
+} {
+  if (fullModel.includes("/")) {
+    const [prov, ...rest] = fullModel.split("/");
+    return { provider: prov, model: rest.join("/") };
+  }
+  return { provider: fallbackProvider, model: fullModel };
+}
+
 export function loadConfig(): AppConfig {
   const host = process.env.HOST || "0.0.0.0";
   const port = Number(process.env.PORT || "3333");
   const publicBaseUrl = (process.env.PUBLIC_BASE_URL || `http://localhost:${port}`).replace(/\/+$/, "");
   const targetLang = process.env.TARGET_LANG || "pt-BR";
-  const stremioLangCode =
-    process.env.STREMIO_LANG_CODE ||
-    LANG_TO_STREMIO_CODE[targetLang.toLowerCase()] ||
-    "pob";
+  const stremioLangCode = process.env.STREMIO_LANG_CODE || langToStremioCode(targetLang);
 
   const fullModel = process.env.OPENCODE_MODEL || "opencode/deepseek-v4.1-flash-free";
-  let opencodeProvider = process.env.OPENCODE_PROVIDER || "opencode";
-  let opencodeModel = fullModel;
-  if (fullModel.includes("/")) {
-    const [prov, ...rest] = fullModel.split("/");
-    opencodeProvider = prov;
-    opencodeModel = rest.join("/");
-  }
+  const { provider: opencodeProvider, model: opencodeModel } = splitModelString(
+    fullModel,
+    process.env.OPENCODE_PROVIDER || "opencode"
+  );
 
   return {
     host,
@@ -63,7 +72,7 @@ export function loadConfig(): AppConfig {
     stremioServerUrl: (process.env.STREMIO_SERVER_URL || "http://127.0.0.1:11470").replace(/\/+$/, ""),
     dbPath: process.env.DB_PATH || "./data/subtitles.db",
     maxCuesPerCall: Number(process.env.MAX_CUES_PER_CALL || "500"),
-    seasonConcurrency: Number(process.env.SEASON_CONCURRENCY || "2"),
+    seasonConcurrency: Number(process.env.SEASON_CONCURRENCY || "4"),
     prefetchSeason: (process.env.PREFETCH_SEASON ?? "true").toLowerCase() !== "false",
     stripHonorifics: (process.env.STRIP_HONORIFICS ?? "true").toLowerCase() !== "false",
   };

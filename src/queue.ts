@@ -157,12 +157,15 @@ export class TranslationManager {
   ): Promise<SubtitleRecord> {
     const t0 = Date.now();
     const { imdbId, season, episode } = parseVideoId(opts.videoId);
+    const log = (msg: string) => this.db.appendJobLog(opts.videoId, this.config.targetLang, msg);
     this.db.setJobStatus(opts.videoId, this.config.targetLang, "running", {
       startedAt: t0,
       finishedAt: null,
       durationMs: null,
       error: null,
+      resetLogs: true,
     });
+    log(`Iniciando tradução (${opts.videoId} → ${this.config.targetLang})`);
     console.log(`[queue] Starting translation for ${opts.videoId} -> ${this.config.targetLang}`);
 
     try {
@@ -172,6 +175,7 @@ export class TranslationManager {
         filenameHint: opts.filenameHint,
         stremioServerUrl: this.config.stremioServerUrl,
         skipLocalSyncCheck: opts.skipLocalSyncCheck,
+        onLog: log,
       });
 
       this.db.setJobStatus(opts.videoId, this.config.targetLang, "running", {
@@ -192,6 +196,7 @@ export class TranslationManager {
         cues: source.cues,
         glossary: existingGlossary,
         signal,
+        onLog: log,
       });
 
       if (signal.aborted) throw new Error("CANCELLED");
@@ -218,6 +223,7 @@ export class TranslationManager {
         duration_ms: durationMs,
         srt_content: srtContent,
       });
+      log(`Salvo no SQLite (${source.cues.length} falas) em ${(durationMs / 1000).toFixed(1)}s`);
       this.db.setJobStatus(opts.videoId, this.config.targetLang, "done", {
         showTitle: source.showTitle,
         startedAt: t0,
@@ -246,6 +252,7 @@ export class TranslationManager {
         (err instanceof Error && (err.name === "AbortError" || err.message === "CANCELLED"));
 
       if (isCancelled) {
+        log("Cancelado pelo usuário");
         this.db.setJobStatus(opts.videoId, this.config.targetLang, "cancelled", {
           startedAt: t0,
           finishedAt,
@@ -257,6 +264,7 @@ export class TranslationManager {
       }
 
       const msg = err instanceof Error ? err.message : String(err);
+      log(`Erro: ${msg}`);
       this.db.setJobStatus(opts.videoId, this.config.targetLang, "error", {
         startedAt: t0,
         finishedAt,
@@ -422,6 +430,10 @@ export class TranslationManager {
       this.pumpBackground();
     }
     return enqueued;
+  }
+
+  pump() {
+    this.pumpBackground();
   }
 
   private pumpBackground() {

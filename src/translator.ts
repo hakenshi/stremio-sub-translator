@@ -416,7 +416,9 @@ CORE RULES:
     cues: Cue[];
     glossary: string | null;
     signal?: AbortSignal;
+    onLog?: (msg: string) => void;
   }): Promise<TranslationOutput> {
+    const log = opts.onLog ?? (() => {});
     const allTranslations = new Map<number, string>();
     let extractedGlossary: string | undefined;
 
@@ -439,6 +441,11 @@ CORE RULES:
       );
       const userPrompt = `Translate ALL ${batch.length} subtitle cues below into natural, integral ${this.config.targetLang}:\n\n${this.encodeCues(batch)}`;
 
+      log(
+        `Enviando ${batch.length} falas para ${this.config.opencodeProvider}/${this.config.opencodeModel}` +
+          (batches.length > 1 ? ` (lote ${bi + 1}/${batches.length})` : "") +
+          "..."
+      );
       const raw = await this.promptOnce(
         instructions,
         userPrompt,
@@ -449,15 +456,18 @@ CORE RULES:
       for (const [id, text] of parsed.map) {
         allTranslations.set(id, text);
       }
+      log(`Resposta recebida: ${parsed.map.size}/${batch.length} falas parseadas`);
       if (parsed.glossary) {
         extractedGlossary = parsed.glossary;
         activeGlossary = parsed.glossary;
+        log("Glossário da série extraído e salvo para consistência");
       }
     }
 
     // Targeted recovery pass if any cues were skipped
     const missing = opts.cues.filter((c) => !allTranslations.has(c.id));
     if (missing.length > 0 && missing.length <= 80 && !opts.signal?.aborted) {
+      log(`Recuperando ${missing.length} falas faltantes...`);
       console.log(
         `[translator] Recovering ${missing.length} missing cues for ${opts.videoId}...`
       );
@@ -477,6 +487,7 @@ CORE RULES:
       for (const [id, text] of parsed.map) {
         allTranslations.set(id, text);
       }
+      log(`Recuperação concluída (${allTranslations.size}/${opts.cues.length} falas no total)`);
     }
 
     const stillMissing = opts.cues.filter((c) => !allTranslations.has(c.id));
