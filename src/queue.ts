@@ -199,6 +199,7 @@ export class TranslationManager {
         signal,
         onLog: log,
         onTokens: (delta) => this.db.addJobTokens(opts.videoId, this.config.targetLang, delta),
+        onRequest: (metric) => this.db.appendJobRequest(opts.videoId, this.config.targetLang, metric),
       });
 
       if (signal.aborted) throw new Error("CANCELLED");

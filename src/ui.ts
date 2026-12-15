@@ -649,9 +649,30 @@ export function renderDashboard(config: AppConfig): string {
       font-size: 11.5px;
       line-height: 1.55;
       color: var(--muted);
-      max-height: 220px;
+      max-height: 320px;
       overflow-y: auto;
     }
+
+    .req-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10px;
+      font-size: 11px;
+      border-bottom: 1px solid var(--line);
+    }
+    .req-table th, .req-table td {
+      text-align: right;
+      padding: 4px 6px;
+      border-bottom: 1px solid #181d29;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .req-table th:first-child, .req-table td:first-child { text-align: left; }
+    .req-table th { color: var(--subtle); font-weight: 500; }
+    .req-table td { color: var(--ink); }
+    .req-table td.dim { color: var(--muted); }
+    .req-table td.gold { color: var(--gold); font-weight: 600; }
+    .req-table td.warn { color: var(--err); font-weight: 600; }
 
     .log-line { display: flex; gap: 10px; }
     .log-ts { color: var(--subtle); flex-shrink: 0; }
@@ -978,6 +999,14 @@ export function renderDashboard(config: AppConfig): string {
 
             <div class="setting-row">
               <div>
+                <div class="setting-label">Falas por lote (request)</div>
+                <div class="setting-help">Quantas falas enviar por chamada ao modelo (padrão: 160 para não estourar o limite de saída).</div>
+              </div>
+              <div class="concurrency-picker" id="batchSizePicker"></div>
+            </div>
+
+            <div class="setting-row">
+              <div>
                 <div class="setting-label">Modelo do OpenCode</div>
                 <div class="setting-help">Modelo usado nas traduções em texto integral.</div>
               </div>
@@ -1054,6 +1083,7 @@ export function renderDashboard(config: AppConfig): string {
     // Settings state
     let settingsLoaded = false;
     let selectedConcurrency = ${config.seasonConcurrency};
+    let selectedBatchSize = ${config.maxCuesPerCall};
 
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1549,8 +1579,30 @@ export function renderDashboard(config: AppConfig): string {
         const isOpen = openLogIds.has(j.video_id);
         const pillText = isRunning ? 'Traduzindo' : isQueued ? 'Na fila' : j.status === 'done' ? 'Pronto' : isCancelled ? 'Cancelado' : 'Erro';
 
+        const reqs = parseLogs(j.requests);
+        const reqTableHtml = reqs.length
+          ? '<table class="req-table"><thead><tr><th>Request</th><th>Falas</th><th>Input</th><th>Cache</th><th>Output</th><th>Think</th><th>Saída total</th><th>Tempo</th><th>Finish</th></tr></thead><tbody>' +
+              reqs.map(r => {
+                const totalOut = Number(r.output || 0) + Number(r.reasoning || 0);
+                const badFinish = r.finish && r.finish !== 'stop';
+                return '<tr>' +
+                  '<td>' + esc(r.label) + '</td>' +
+                  '<td class="' + (r.cuesGot < r.cuesSent ? 'warn' : 'dim') + '">' + r.cuesGot + '/' + r.cuesSent + '</td>' +
+                  '<td>' + fmtTok(r.input) + '</td>' +
+                  '<td class="dim">' + (r.cacheRead ? fmtTok(r.cacheRead) : '0') + '</td>' +
+                  '<td>' + fmtTok(r.output) + '</td>' +
+                  '<td class="dim">' + fmtTok(r.reasoning) + '</td>' +
+                  '<td class="gold">' + fmtTok(totalOut) + '</td>' +
+                  '<td class="dim">' + fmtHuman(r.durationMs) + '</td>' +
+                  '<td class="' + (badFinish ? 'warn' : 'dim') + '">' + esc(r.finish || 'stop') + '</td>' +
+                '</tr>';
+              }).join('') +
+            '</tbody></table>'
+          : '';
+
         const logHtml = isOpen
           ? '<div class="log-box">' +
+              reqTableHtml +
               (logs.length
                 ? logs.map(l => '<div class="log-line"><span class="log-ts">' + esc(fmtTs(l.at)) + '</span><span class="log-msg' + (l.msg.startsWith('Erro:') ? ' is-err' : '') + '">' + esc(l.msg) + '</span></div>').join('')
                 : '<div class="log-line"><span class="log-ts">--:--:--</span><span class="log-msg">Aguardando início da tradução...</span></div>') +
@@ -1666,6 +1718,21 @@ export function renderDashboard(config: AppConfig): string {
       renderConcurrencyPicker();
     }
 
+    function renderBatchSizePicker() {
+      const box = document.getElementById('batchSizePicker');
+      box.innerHTML = [80, 120, 160, 200, 250, 300, 400].map(n =>
+        '<button type="button" class="num-chip" style="width:48px;" onclick="pickBatchSize(' + n + ')" data-bs="' + n + '">' + n + '</button>'
+      ).join('');
+      box.querySelectorAll('.num-chip').forEach(el => {
+        el.classList.toggle('active', Number(el.dataset.bs) === selectedBatchSize);
+      });
+    }
+
+    function pickBatchSize(n) {
+      selectedBatchSize = n;
+      renderBatchSizePicker();
+    }
+
     function onModelSelect() {
       const sel = document.getElementById('cfgModelSelect').value;
       if (sel) document.getElementById('cfgModelCustom').value = sel;
@@ -1679,7 +1746,9 @@ export function renderDashboard(config: AppConfig): string {
         const models = modData.models || [];
 
         selectedConcurrency = cfg.seasonConcurrency || 4;
+        selectedBatchSize = cfg.maxCuesPerCall || 160;
         renderConcurrencyPicker();
+        renderBatchSizePicker();
 
         const sel = document.getElementById('cfgModelSelect');
         const list = models.includes(cfg.opencodeModel) ? models : [cfg.opencodeModel, ...models];
@@ -1700,6 +1769,7 @@ export function renderDashboard(config: AppConfig): string {
     async function saveSettings() {
       const payload = {
         seasonConcurrency: selectedConcurrency,
+        maxCuesPerCall: selectedBatchSize,
         opencodeModel: document.getElementById('cfgModelCustom').value.trim(),
         targetLang: document.getElementById('cfgLang').value,
         stripHonorifics: document.getElementById('cfgHonorifics').checked,
@@ -1741,6 +1811,7 @@ export function renderDashboard(config: AppConfig): string {
     }
 
     renderConcurrencyPicker();
+    renderBatchSizePicker();
     refresh();
     setInterval(refresh, 2000);
     setInterval(tick, 1000);

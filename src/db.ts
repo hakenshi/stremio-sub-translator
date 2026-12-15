@@ -28,6 +28,20 @@ export interface JobLogEntry {
   msg: string;
 }
 
+export interface RequestMetric {
+  label: string;
+  model: string;
+  cuesSent: number;
+  cuesGot: number;
+  input: number;
+  cacheRead: number;
+  output: number;
+  reasoning: number;
+  durationMs: number;
+  finish: string;
+  at: number;
+}
+
 export interface JobRecord {
   video_id: string;
   target_lang: string;
@@ -41,6 +55,7 @@ export interface JobRecord {
   reasoning_tokens: number;
   error: string | null;
   logs: string;
+  requests: string;
   updated_at: string;
 }
 
@@ -102,6 +117,7 @@ export class SubtitleDB {
         reasoning_tokens INTEGER NOT NULL DEFAULT 0,
         error TEXT,
         logs TEXT NOT NULL DEFAULT '[]',
+        requests TEXT NOT NULL DEFAULT '[]',
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         PRIMARY KEY (video_id, target_lang)
       );
@@ -127,6 +143,7 @@ export class SubtitleDB {
       "ALTER TABLE jobs ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0",
       "ALTER TABLE jobs ADD COLUMN reasoning_tokens INTEGER NOT NULL DEFAULT 0",
       "ALTER TABLE jobs ADD COLUMN logs TEXT NOT NULL DEFAULT '[]'",
+      "ALTER TABLE jobs ADD COLUMN requests TEXT NOT NULL DEFAULT '[]'",
     ];
     for (const sql of migrations) {
       try {
@@ -256,8 +273,8 @@ export class SubtitleDB {
       .query(
         `INSERT INTO jobs (
           video_id, target_lang, show_title, status, started_at, finished_at, duration_ms,
-          input_tokens, output_tokens, reasoning_tokens, error, logs, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', datetime('now'))
+          input_tokens, output_tokens, reasoning_tokens, error, logs, requests, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]', datetime('now'))
         ON CONFLICT(video_id, target_lang) DO UPDATE SET
           show_title = CASE WHEN excluded.show_title != '' THEN excluded.show_title ELSE jobs.show_title END,
           status = excluded.status,
@@ -269,6 +286,7 @@ export class SubtitleDB {
           reasoning_tokens = CASE WHEN ? = 1 THEN 0 WHEN ? >= 0 THEN ? ELSE jobs.reasoning_tokens END,
           error = excluded.error,
           logs = CASE WHEN ? = 1 THEN '[]' ELSE jobs.logs END,
+          requests = CASE WHEN ? = 1 THEN '[]' ELSE jobs.requests END,
           updated_at = datetime('now')`
       )
       .run(
@@ -292,8 +310,31 @@ export class SubtitleDB {
         opts.resetLogs ? 1 : 0,
         opts.reasoningTokens ?? -1,
         opts.reasoningTokens ?? 0,
+        opts.resetLogs ? 1 : 0,
         opts.resetLogs ? 1 : 0
       );
+  }
+
+  appendJobRequest(videoId: string, targetLang: string, metric: RequestMetric) {
+    const row = this.db
+      .query<{ requests: string }, [string, string]>(
+        "SELECT requests FROM jobs WHERE video_id = ? AND target_lang = ?"
+      )
+      .get(videoId, targetLang);
+    let arr: RequestMetric[] = [];
+    if (row?.requests) {
+      try {
+        arr = JSON.parse(row.requests);
+      } catch {
+        arr = [];
+      }
+    }
+    arr.push(metric);
+    this.db
+      .query(
+        "UPDATE jobs SET requests = ?, updated_at = datetime('now') WHERE video_id = ? AND target_lang = ?"
+      )
+      .run(JSON.stringify(arr), videoId, targetLang);
   }
 
   addJobTokens(

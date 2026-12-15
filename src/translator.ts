@@ -1,9 +1,11 @@
 import { createOpencodeClient, type OpencodeClient } from "@opencode-ai/sdk";
 import type { AppConfig } from "./config";
+import type { RequestMetric } from "./db";
 import type { Cue } from "./parser";
 
 export interface TokenUsage {
   input: number;
+  cacheRead: number;
   output: number;
   reasoning: number;
 }
@@ -321,7 +323,12 @@ CORE RULES:
         data?: Array<{
           type?: string;
           finish?: string;
-          tokens?: { input?: number; output?: number; reasoning?: number };
+          tokens?: {
+            input?: number;
+            output?: number;
+            reasoning?: number;
+            cache?: { read?: number; write?: number };
+          };
           content?: Array<{ type?: string; text?: string }>;
         }>;
       };
@@ -338,6 +345,7 @@ CORE RULES:
       const rawTok = assistantMsg?.tokens ?? {};
       const tokens: TokenUsage = {
         input: Number(rawTok.input ?? 0),
+        cacheRead: Number(rawTok.cache?.read ?? 0),
         output: Number(rawTok.output ?? 0),
         reasoning: Number(rawTok.reasoning ?? 0),
       };
@@ -403,7 +411,7 @@ CORE RULES:
     }
     return {
       text: await this.promptV1(srv, instructions, userText, title),
-      tokens: { input: 0, output: 0, reasoning: 0 },
+      tokens: { input: 0, cacheRead: 0, output: 0, reasoning: 0 },
     };
   }
 
@@ -447,15 +455,19 @@ CORE RULES:
     signal?: AbortSignal;
     onLog?: (msg: string) => void;
     onTokens?: (delta: TokenUsage) => void;
+    onRequest?: (metric: RequestMetric) => void;
   }): Promise<TranslationOutput> {
     const log = opts.onLog ?? (() => {});
     const onTokens = opts.onTokens ?? (() => {});
+    const onRequest = opts.onRequest ?? (() => {});
+    const modelName = `${this.config.opencodeProvider}/${this.config.opencodeModel}`;
     const allTranslations = new Map<number, string>();
-    const totalTokens: TokenUsage = { input: 0, output: 0, reasoning: 0 };
+    const totalTokens: TokenUsage = { input: 0, cacheRead: 0, output: 0, reasoning: 0 };
     let extractedGlossary: string | undefined;
 
     const recordTokens = (t: TokenUsage) => {
       totalTokens.input += t.input;
+      totalTokens.cacheRead += t.cacheRead;
       totalTokens.output += t.output;
       totalTokens.reasoning += t.reasoning;
       if (t.input || t.output || t.reasoning) onTokens(t);
@@ -479,6 +491,7 @@ CORE RULES:
       wantGlossary: boolean
     ) => {
       if (opts.signal?.aborted) throw new Error("CANCELLED");
+      const reqStart = Date.now();
       const instructions = this.buildInstructions(
         opts.showTitle,
         opts.sourceLang,
@@ -497,6 +510,7 @@ CORE RULES:
         `sub:${opts.videoId}:b${b.index + 1}`,
         opts.signal
       );
+      const reqMs = Date.now() - reqStart;
       recordTokens(resp.tokens);
       const parsed = this.parsePipeResponse(resp.text);
       const validIds = new Set(b.cues.map((c) => c.id));
@@ -507,10 +521,25 @@ CORE RULES:
           matched++;
         }
       }
+      const label = `Lote ${b.index + 1}/${batches.length}`;
+      onRequest({
+        label,
+        model: modelName,
+        cuesSent: b.cues.length,
+        cuesGot: matched,
+        input: resp.tokens.input,
+        cacheRead: resp.tokens.cacheRead,
+        output: resp.tokens.output,
+        reasoning: resp.tokens.reasoning,
+        durationMs: reqMs,
+        finish: resp.finish ?? "stop",
+        at: Date.now(),
+      });
       log(
-        `Lote ${b.index + 1}/${batches.length}: ${matched}/${b.cues.length} falas` +
-          ` · tokens in ${fmtTok(resp.tokens.input)} / out ${fmtTok(resp.tokens.output)} / think ${fmtTok(resp.tokens.reasoning)}` +
-          (resp.finish && resp.finish !== "stop" ? ` (finish=${resp.finish})` : "")
+        `${label}: ${matched}/${b.cues.length} falas (${(reqMs / 1000).toFixed(1)}s)` +
+          ` · in ${fmtTok(resp.tokens.input)}${resp.tokens.cacheRead ? ` (+${fmtTok(resp.tokens.cacheRead)} cache)` : ""}` +
+          ` / out ${fmtTok(resp.tokens.output)} / think ${fmtTok(resp.tokens.reasoning)}` +
+          (resp.finish && resp.finish !== "stop" ? ` [finish=${resp.finish}]` : "")
       );
       return parsed.glossary;
     };
@@ -564,19 +593,34 @@ CORE RULES:
             activeGlossary,
             false
           );
+          const reqStart = Date.now();
           const resp = await this.promptOnce(
             instructions,
             `Translate these ${sub.length} missing subtitle cues into natural, integral ${this.config.targetLang}:\n\n${this.encodeCues(sub)}`,
             `sub:${opts.videoId}:r${pass}_${idx}`,
             opts.signal
           );
+          const reqMs = Date.now() - reqStart;
           recordTokens(resp.tokens);
           const parsed = this.parsePipeResponse(resp.text);
           for (const [id, text] of parsed.map) {
             allTranslations.set(id, text);
           }
+          onRequest({
+            label: `Recuperação ${pass}.${idx + 1}`,
+            model: modelName,
+            cuesSent: sub.length,
+            cuesGot: parsed.map.size,
+            input: resp.tokens.input,
+            cacheRead: resp.tokens.cacheRead,
+            output: resp.tokens.output,
+            reasoning: resp.tokens.reasoning,
+            durationMs: reqMs,
+            finish: resp.finish ?? "stop",
+            at: Date.now(),
+          });
           log(
-            `Recuperação ${pass}.${idx + 1}: +${parsed.map.size} falas · tokens in ${fmtTok(resp.tokens.input)} / out ${fmtTok(resp.tokens.output)} / think ${fmtTok(resp.tokens.reasoning)}`
+            `Recuperação ${pass}.${idx + 1}: +${parsed.map.size}/${sub.length} falas (${(reqMs / 1000).toFixed(1)}s) · in ${fmtTok(resp.tokens.input)} / out ${fmtTok(resp.tokens.output)} / think ${fmtTok(resp.tokens.reasoning)}`
           );
         })
       );

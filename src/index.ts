@@ -26,6 +26,10 @@ function applyPersistedSettings() {
     const n = Number(saved.seasonConcurrency);
     if (Number.isInteger(n) && n >= 1 && n <= 24) config.seasonConcurrency = n;
   }
+  if (saved.maxCuesPerCall) {
+    const n = Number(saved.maxCuesPerCall);
+    if (Number.isInteger(n) && n >= 40 && n <= 600) config.maxCuesPerCall = n;
+  }
   if (saved.prefetchSeason !== undefined) {
     config.prefetchSeason = saved.prefetchSeason === "true";
   }
@@ -177,6 +181,7 @@ app.get("/api/status", (c) =>
       stremioLangCode: config.stremioLangCode,
       model: `${config.opencodeProvider}/${config.opencodeModel}`,
       seasonConcurrency: config.seasonConcurrency,
+      maxCuesPerCall: config.maxCuesPerCall,
       prefetchSeason: config.prefetchSeason,
       stripHonorifics: config.stripHonorifics,
       stremioServerUrl: config.stremioServerUrl,
@@ -194,6 +199,7 @@ app.get("/api/settings", (c) =>
     stremioLangCode: config.stremioLangCode,
     opencodeModel: `${config.opencodeProvider}/${config.opencodeModel}`,
     seasonConcurrency: config.seasonConcurrency,
+    maxCuesPerCall: config.maxCuesPerCall,
     prefetchSeason: config.prefetchSeason,
     stripHonorifics: config.stripHonorifics,
     stremioServerUrl: config.stremioServerUrl,
@@ -206,6 +212,7 @@ app.put("/api/settings", async (c) => {
     targetLang?: string;
     opencodeModel?: string;
     seasonConcurrency?: number;
+    maxCuesPerCall?: number;
     prefetchSeason?: boolean;
     stripHonorifics?: boolean;
     stremioServerUrl?: string;
@@ -234,6 +241,13 @@ app.put("/api/settings", async (c) => {
       manager.pump();
     }
   }
+  if (body.maxCuesPerCall !== undefined) {
+    const n = Number(body.maxCuesPerCall);
+    if (Number.isInteger(n) && n >= 40 && n <= 600) {
+      config.maxCuesPerCall = n;
+      db.setSetting("maxCuesPerCall", String(n));
+    }
+  }
   if (typeof body.prefetchSeason === "boolean") {
     config.prefetchSeason = body.prefetchSeason;
     db.setSetting("prefetchSeason", String(body.prefetchSeason));
@@ -255,6 +269,7 @@ app.put("/api/settings", async (c) => {
       stremioLangCode: config.stremioLangCode,
       opencodeModel: `${config.opencodeProvider}/${config.opencodeModel}`,
       seasonConcurrency: config.seasonConcurrency,
+      maxCuesPerCall: config.maxCuesPerCall,
       prefetchSeason: config.prefetchSeason,
       stripHonorifics: config.stripHonorifics,
       stremioServerUrl: config.stremioServerUrl,
