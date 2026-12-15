@@ -1,4 +1,4 @@
-import { useEffect, useState, type FC } from "hono/jsx/dom";
+import { useEffect, useMemo, useState, type FC } from "hono/jsx/dom";
 import { css, cx } from "hono/jsx/dom/css";
 import { Check, KeyRound, Trash2 } from "lucide";
 import { fmtTs } from "../format";
@@ -10,9 +10,9 @@ import {
   segItem,
   segItemActive,
   segTrack,
-  selectCls,
 } from "../styles";
 import type { BackendKind, PublicConfig, ReasoningLevel } from "../types";
+import { Combobox, type ComboboxOption } from "./Combobox";
 import { Icon } from "./Icon";
 
 const scrollArea = css`
@@ -255,7 +255,39 @@ export const SettingsView: FC<SettingsViewProps> = ({
         onToast("Não foi possível carregar as configurações");
       }
     })();
-    return () => {
+    const opencodeOptions = useMemo<ComboboxOption[]>(() => {
+    return opencodeModels.map((full) => {
+      const slash = full.indexOf("/");
+      const group = slash > 0 ? full.slice(0, slash) : undefined;
+      const label = slash > 0 ? full.slice(slash + 1) : full;
+      return {
+        value: full,
+        label,
+        group,
+        badge: full.includes("-free") ? "grátis" : undefined,
+      };
+    });
+  }, [opencodeModels]);
+
+  const piProviderOptions = useMemo<ComboboxOption[]>(
+    () => piProviders.map((p) => ({ value: p, label: p })),
+    [piProviders]
+  );
+
+  const piModelOptions = useMemo<ComboboxOption[]>(
+    () => piModels.map((m) => ({ value: m, label: m })),
+    [piModels]
+  );
+
+  const langOptions: ComboboxOption[] = [
+    { value: "pt-BR", label: "Português (Brasil)" },
+    { value: "pt-PT", label: "Português (Portugal)" },
+    { value: "es", label: "Espanhol" },
+    { value: "en", label: "Inglês" },
+    { value: "fr", label: "Francês" },
+  ];
+
+  return () => {
       cancelled = true;
     };
   }, []);
@@ -350,6 +382,38 @@ export const SettingsView: FC<SettingsViewProps> = ({
     }
   };
 
+  const opencodeOptions = useMemo<ComboboxOption[]>(() => {
+    return opencodeModels.map((full) => {
+      const slash = full.indexOf("/");
+      const group = slash > 0 ? full.slice(0, slash) : undefined;
+      const label = slash > 0 ? full.slice(slash + 1) : full;
+      return {
+        value: full,
+        label,
+        group,
+        badge: full.includes("-free") ? "grátis" : undefined,
+      };
+    });
+  }, [opencodeModels]);
+
+  const piProviderOptions = useMemo<ComboboxOption[]>(
+    () => piProviders.map((p) => ({ value: p, label: p })),
+    [piProviders]
+  );
+
+  const piModelOptions = useMemo<ComboboxOption[]>(
+    () => piModels.map((m) => ({ value: m, label: m })),
+    [piModels]
+  );
+
+  const langOptions: ComboboxOption[] = [
+    { value: "pt-BR", label: "Português (Brasil)" },
+    { value: "pt-PT", label: "Português (Portugal)" },
+    { value: "es", label: "Espanhol" },
+    { value: "en", label: "Inglês" },
+    { value: "fr", label: "Francês" },
+  ];
+
   return (
     <div class={scrollArea}>
       <div class={container}>
@@ -406,28 +470,18 @@ export const SettingsView: FC<SettingsViewProps> = ({
             <div class={rowCls}>
               <div>
                 <div class={labelTitle}>Modelo</div>
-                <div class={labelDesc}>Detectado automaticamente do seu OpenCode local.</div>
+                <div class={labelDesc}>
+                  Escolha da lista do OpenCode local ou digite qualquer provider/model.
+                </div>
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <select
-                  class={cx(fieldCls, selectCls)}
-                  value={opencodeFullModel}
-                  onChange={(e) => setOpencodeFullModel((e.target as HTMLSelectElement).value)}
-                >
-                  {opencodeModels.map((m) => (
-                    <option key={m} value={m} style={{ background: "#121110" }}>
-                      {m}
-                      {m.includes("-free") ? " (grátis)" : ""}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  class={fieldCls}
-                  value={opencodeFullModel}
-                  placeholder="provider/model"
-                  onInput={(e) => setOpencodeFullModel((e.target as HTMLInputElement).value)}
-                />
-              </div>
+              <Combobox
+                value={opencodeFullModel}
+                options={opencodeOptions}
+                onChange={setOpencodeFullModel}
+                placeholder="Escolher modelo..."
+                searchPlaceholder="Buscar ou digitar provider/model..."
+                allowCustom
+              />
             </div>
           ) : (
             <>
@@ -440,41 +494,21 @@ export const SettingsView: FC<SettingsViewProps> = ({
                   </div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                  <select
-                    class={cx(fieldCls, selectCls)}
+                  <Combobox
                     value={provider}
-                    onChange={(e) => handlePiProviderChange((e.target as HTMLSelectElement).value)}
-                  >
-                    {piProviders.map((p) => (
-                      <option key={p} value={p} style={{ background: "#121110" }}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                  {piModels.length > 0 && (
-                    <select
-                      class={cx(fieldCls, selectCls)}
-                      value={piModels.includes(model) ? model : ""}
-                      onChange={(e) => {
-                        const v = (e.target as HTMLSelectElement).value;
-                        if (v) setModel(v);
-                      }}
-                    >
-                      <option value="" style={{ background: "#121110" }}>
-                        Escolher modelo do catálogo...
-                      </option>
-                      {piModels.map((m) => (
-                        <option key={m} value={m} style={{ background: "#121110" }}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <input
-                    class={fieldCls}
+                    options={piProviderOptions}
+                    onChange={handlePiProviderChange}
+                    placeholder="Escolher serviço..."
+                    searchPlaceholder="Buscar provedor (openai, anthropic, google...)"
+                  />
+                  <Combobox
                     value={model}
-                    placeholder="ID do modelo (ex: gpt-4.1-mini, claude-sonnet-4-5)"
-                    onInput={(e) => setModel((e.target as HTMLInputElement).value)}
+                    options={piModelOptions}
+                    onChange={setModel}
+                    placeholder="Escolher ou digitar modelo..."
+                    searchPlaceholder="Filtrar catálogo ou digitar ID custom..."
+                    emptyText="Digite o ID do modelo para usar"
+                    allowCustom
                   />
                 </div>
               </div>
@@ -644,18 +678,13 @@ export const SettingsView: FC<SettingsViewProps> = ({
               <div class={labelTitle}>Idioma final</div>
               <div class={labelDesc}>Idioma em que as legendas são geradas e exibidas no Stremio.</div>
             </div>
-            <select
-              class={cx(fieldCls, selectCls)}
-              style={{ maxWidth: "280px" }}
+            <Combobox
               value={targetLang}
-              onChange={(e) => setTargetLang((e.target as HTMLSelectElement).value)}
-            >
-              <option value="pt-BR" style={{ background: "#121110" }}>Português (Brasil)</option>
-              <option value="pt-PT" style={{ background: "#121110" }}>Português (Portugal)</option>
-              <option value="es" style={{ background: "#121110" }}>Espanhol</option>
-              <option value="en" style={{ background: "#121110" }}>Inglês</option>
-              <option value="fr" style={{ background: "#121110" }}>Francês</option>
-            </select>
+              options={langOptions}
+              onChange={setTargetLang}
+              searchable={false}
+              maxWidth="280px"
+            />
           </div>
         </section>
 
