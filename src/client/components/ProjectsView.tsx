@@ -148,19 +148,19 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
                       </div>
                     )}
 
-                    <a
-                      href={stremioUrl}
-                      title="Abrir no Stremio"
-                      onClick={(e) => e.stopPropagation()}
-                      class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-between p-2.5"
-                    >
+                    <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-between p-2.5">
                       <span class="tabular-nums text-[11px] text-zinc-300">
                         {show.doneCount}/{total} eps
                       </span>
-                      <span class="w-8 h-8 rounded-full bg-zinc-100 hover:bg-white text-zinc-950 grid place-items-center shadow-md">
+                      <a
+                        href={stremioUrl}
+                        title="Abrir no Stremio"
+                        onClick={(e) => e.stopPropagation()}
+                        class="pointer-events-auto w-8 h-8 rounded-full bg-zinc-100 hover:bg-white text-zinc-950 grid place-items-center shadow-md"
+                      >
                         <Icon icon={Play} size={13} strokeWidth={2.5} />
-                      </span>
-                    </a>
+                      </a>
+                    </div>
 
                     {(isActive || (pct > 0 && pct < 100)) && (
                       <div class="absolute inset-x-0 bottom-0 h-1 bg-black/70">
