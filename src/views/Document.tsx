@@ -21,7 +21,7 @@ export function renderDocument(config: AppConfig) {
         <link rel="stylesheet" href="/public/styles.css" />
       </head>
       <body
-        class="bg-[#0E0F12] text-[#F1F2F4] antialiased selection:bg-[#F5C451]/25 selection:text-[#F5C451]"
+        class="stremio-bg text-[#F3F2F8] antialiased selection:bg-[#7B5BF5]/35 selection:text-white"
         data-target-lang={config.targetLang}
         data-manifest-url={manifestUrl}
         data-concurrency={String(config.seasonConcurrency)}

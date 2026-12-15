@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FC } from "hono/jsx/dom";
 import { ProjectsView } from "./components/ProjectsView";
 import { QueueView } from "./components/QueueView";
+import { QuickBar } from "./components/QuickBar";
 import { SettingsView } from "./components/SettingsView";
 import { ShowDrawer } from "./components/ShowDrawer";
 import { Sidebar } from "./components/Sidebar";
@@ -129,7 +130,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
 
   return (
     <>
-      <div class="grid grid-cols-1 md:grid-cols-[224px_minmax(0,1fr)] min-h-screen md:h-screen md:overflow-hidden bg-[#0E0F12]">
+      <div class="grid grid-cols-1 md:grid-cols-[68px_minmax(0,1fr)] min-h-screen md:h-screen md:overflow-hidden">
         <Sidebar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
@@ -137,21 +138,22 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
           manifestUrl={boot.manifestUrl}
           showCount={shows.length}
           jobs={jobs}
-          now={effectiveNow}
           onCopyManifest={copyManifest}
         />
 
-        <main class="min-w-0 bg-[#14161B] flex flex-col overflow-hidden relative">
-          {activeTab === "shows" && (
-            <ProjectsView
-              shows={shows}
-              onOpenDrawer={openDrawer}
+        <div class="min-w-0 flex flex-col overflow-hidden">
+          <header class="px-5 md:px-10 py-4 shrink-0">
+            <QuickBar
+              onToast={showToast}
               onEnqueued={(msg) => {
                 showToast(msg);
                 void refresh();
               }}
-              onToast={showToast}
             />
+          </header>
+
+          {activeTab === "shows" && (
+            <ProjectsView shows={shows} onOpenDrawer={openDrawer} />
           )}
 
           {activeTab === "queue" && (
@@ -178,7 +180,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
               onToast={showToast}
             />
           )}
-        </main>
+        </div>
       </div>
 
       <ShowDrawer
@@ -195,7 +197,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
       />
 
       <div
-        class={`fixed right-5 bottom-5 z-[70] bg-[#1E212A] border border-[#343A4A] text-[#F1F2F4] px-4 py-2.5 rounded-lg text-[13px] font-medium shadow-2xl shadow-black/50 transition-all duration-150 pointer-events-none ${
+        class={`fixed right-5 bottom-5 z-[70] bg-[#1B1930] border border-white/[0.12] text-white px-4 py-2.5 rounded-xl text-[13px] font-medium shadow-2xl shadow-black/60 transition-all duration-150 pointer-events-none ${
           toast.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-1.5"
         }`}
         role="status"

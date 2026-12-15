@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FC } from "hono/jsx/dom";
-import { Plus, Search, X } from "lucide";
+import { Search, X } from "lucide";
 import { looksLikeLink, posterUrl } from "../format";
 import type { ResolvedShow, SearchMatch } from "../types";
 import { Icon } from "./Icon";
@@ -26,7 +26,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
     setOpen(true);
     setErrorMsg(null);
     setMatches([]);
-    setStatusMsg("Identificando link...");
+    setStatusMsg("Identificando link do Stremio...");
     try {
       const qs = new URLSearchParams({ input: text });
       if (hintType) qs.set("type", hintType);
@@ -191,7 +191,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
     : resolved.type === "movie"
       ? "Traduzir filme"
       : scope === "all"
-        ? `Traduzir (${resolved.totalEpisodes})`
+        ? `Traduzir tudo (${resolved.totalEpisodes})`
         : `Traduzir T${scope}`;
 
   const countTxt = resolved
@@ -201,66 +201,60 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
     : "";
 
   return (
-    <div class="relative flex items-center justify-end gap-2.5 flex-1 max-w-[490px]">
-      <div class="flex items-center gap-2 flex-1 min-w-[210px] max-w-[350px] h-9 px-2.5 rounded-lg bg-[#101216] border border-[#262A36] focus-within:border-[#F5C451]/60 text-[#6B7280] transition-colors">
-        <Icon icon={Search} size={14} />
+    <div class="relative w-full max-w-[460px] mx-auto">
+      <div class="flex items-center gap-2.5 h-10 pl-4 pr-3 rounded-full bg-white/[0.06] hover:bg-white/[0.08] focus-within:bg-white/[0.1] border border-white/[0.06] focus-within:border-[#7B5BF5]/60 transition-colors">
         <input
           ref={inputRef}
-          class="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#F1F2F4] placeholder:text-[#6B7280] outline-none"
+          class="flex-1 min-w-0 bg-transparent text-[13.5px] text-white placeholder:text-[#8A87A6] outline-none"
           value={value}
-          placeholder="Colar link do Stremio ou buscar..."
+          placeholder="Buscar série ou colar link do Stremio (Ctrl+V)"
           onInput={(e) => handleInput((e.target as HTMLInputElement).value)}
           onKeyDown={handleKeyDown}
           autocomplete="off"
         />
-        <span class="hidden sm:inline-flex items-center gap-0.5 shrink-0">
-          <kbd class="font-mono text-[10.5px] text-[#8A91A0] bg-[#1C1F27] border border-[#2A2F3D] rounded px-1 py-0.5 leading-none">
-            Ctrl
-          </kbd>
-          <kbd class="font-mono text-[10.5px] text-[#8A91A0] bg-[#1C1F27] border border-[#2A2F3D] rounded px-1 py-0.5 leading-none">
-            K
-          </kbd>
-        </span>
+        {value ? (
+          <button
+            type="button"
+            class="text-[#8A87A6] hover:text-white cursor-pointer"
+            onClick={clear}
+            title="Limpar"
+          >
+            <Icon icon={X} size={15} />
+          </button>
+        ) : (
+          <Icon icon={Search} size={16} class="text-[#8A87A6]" />
+        )}
       </div>
 
-      <button
-        type="button"
-        class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#F5C451] hover:bg-[#F7CF6B] disabled:opacity-50 text-[#111318] text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
-        disabled={submitting}
-        onClick={() => void submitTranslate()}
-      >
-        <Icon icon={Plus} size={14} strokeWidth={2.4} />
-        {buttonLabel}
-      </button>
-
       {open && (
-        <div class="absolute top-[calc(100%+8px)] right-0 w-[min(560px,calc(100vw-32px))] bg-[#181A20] border border-[#343A4A] rounded-xl p-3.5 z-40 shadow-2xl shadow-black/60">
-          {statusMsg && <div class="text-xs text-[#8A91A0]">{statusMsg}</div>}
+        <div class="absolute top-[calc(100%+10px)] left-1/2 -translate-x-1/2 w-[min(540px,calc(100vw-32px))] bg-[#161426] border border-white/[0.1] rounded-2xl p-4 z-40 shadow-2xl shadow-black/75">
+          {statusMsg && <div class="text-xs text-[#9895B3]">{statusMsg}</div>}
           {errorMsg && <div class="text-xs text-rose-300">{errorMsg}</div>}
 
           {resolved && (
-            <div class="grid grid-cols-[44px_minmax(0,1fr)_auto] gap-3.5 items-start">
+            <div class="flex gap-4 items-start">
               <img
-                class="w-11 h-16 rounded-md object-cover bg-[#101216] border border-[#262A36]"
+                class="w-14 h-21 rounded-lg object-cover bg-[#0B0A14] border border-white/[0.08] shrink-0"
                 src={posterUrl(resolved.id)}
                 alt=""
                 onError={(e: Event) => {
                   (e.currentTarget as HTMLImageElement).style.visibility = "hidden";
                 }}
               />
-              <div class="min-w-0">
-                <div class="text-[15px] font-semibold text-[#F1F2F4] truncate">{resolved.name}</div>
-                <div class="text-xs text-[#8A91A0] mt-0.5">
-                  {countTxt} · original: {resolved.originalLang}
+              <div class="flex-1 min-w-0">
+                <div class="text-[15px] font-semibold text-white truncate">{resolved.name}</div>
+                <div class="text-xs text-[#9895B3] mt-0.5">
+                  {countTxt} · idioma original: {resolved.originalLang}
                 </div>
+
                 {resolved.type !== "movie" && resolved.seasons.length > 0 && (
-                  <div class="flex flex-wrap gap-1.5 mt-2.5">
+                  <div class="flex flex-wrap gap-1.5 mt-3">
                     <button
                       type="button"
-                      class={`h-6.5 px-2.5 rounded-md border text-xs cursor-pointer transition-colors ${
+                      class={`h-7 px-3 rounded-full text-xs cursor-pointer transition-colors ${
                         scope === "all"
-                          ? "bg-[#F5C451]/18 border-[#F5C451] text-[#F5C451] font-medium"
-                          : "bg-[#101216] border-[#262A36] text-[#8A91A0] hover:text-white"
+                          ? "bg-[#7B5BF5] text-white font-medium"
+                          : "bg-white/[0.06] text-[#B8B5CE] hover:bg-white/[0.1] hover:text-white"
                       }`}
                       onClick={() => setScope("all")}
                     >
@@ -270,10 +264,10 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                       <button
                         key={s.season}
                         type="button"
-                        class={`h-6.5 px-2.5 rounded-md border text-xs cursor-pointer transition-colors ${
+                        class={`h-7 px-3 rounded-full text-xs cursor-pointer transition-colors ${
                           scope === s.season
-                            ? "bg-[#F5C451]/18 border-[#F5C451] text-[#F5C451] font-medium"
-                            : "bg-[#101216] border-[#262A36] text-[#8A91A0] hover:text-white"
+                            ? "bg-[#7B5BF5] text-white font-medium"
+                            : "bg-white/[0.06] text-[#B8B5CE] hover:bg-white/[0.1] hover:text-white"
                         }`}
                         onClick={() => setScope(s.season)}
                       >
@@ -282,15 +276,25 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                     ))}
                   </div>
                 )}
+
+                <div class="flex items-center gap-2 mt-3.5">
+                  <button
+                    type="button"
+                    class="h-8 px-4 rounded-full bg-[#7B5BF5] hover:bg-[#8C6FF7] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer transition-colors"
+                    disabled={submitting}
+                    onClick={() => void submitTranslate()}
+                  >
+                    {buttonLabel}
+                  </button>
+                  <button
+                    type="button"
+                    class="h-8 px-3 rounded-full text-xs text-[#9895B3] hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                    onClick={clear}
+                  >
+                    Cancelar
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                class="w-7 h-7 rounded-md grid place-items-center text-[#8A91A0] hover:text-white hover:bg-white/[0.06] cursor-pointer"
-                onClick={clear}
-                title="Limpar"
-              >
-                <Icon icon={X} size={14} />
-              </button>
             </div>
           )}
 
@@ -300,11 +304,11 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                 <button
                   key={`${m.type}:${m.id}`}
                   type="button"
-                  class="flex items-center gap-2.5 w-full px-2 py-1.5 rounded-lg hover:bg-[#222631] text-left cursor-pointer transition-colors"
+                  class="flex items-center gap-3 w-full px-2.5 py-2 rounded-xl hover:bg-white/[0.06] text-left cursor-pointer transition-colors"
                   onClick={() => void resolveLink(m.id, m.type)}
                 >
                   <img
-                    class="w-7 h-10 rounded object-cover bg-[#101216] shrink-0"
+                    class="w-8 h-12 rounded-md object-cover bg-[#0B0A14] shrink-0"
                     src={posterUrl(m.id)}
                     alt=""
                     onError={(e: Event) => {
@@ -312,10 +316,10 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                     }}
                   />
                   <div class="min-w-0">
-                    <div class="text-[13.5px] font-medium text-[#F1F2F4] truncate">{m.name}</div>
-                    <div class="text-xs text-[#8A91A0]">
+                    <div class="text-[13.5px] font-medium text-white truncate">{m.name}</div>
+                    <div class="text-xs text-[#9895B3]">
                       {m.type === "movie" ? "Filme" : "Série"}
-                      {m.year ? ` (${m.year})` : ""}
+                      {m.year ? ` · ${m.year}` : ""}
                     </div>
                   </div>
                 </button>

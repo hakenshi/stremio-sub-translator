@@ -39,9 +39,9 @@ const STATUS_LABEL: Record<MergedEpisode["status"], string> = {
 
 function dotColor(status: MergedEpisode["status"]): string {
   if (status === "done") return "bg-emerald-400";
-  if (status === "running" || status === "queued") return "bg-[#F5C451] animate-pulse";
+  if (status === "running" || status === "queued") return "bg-[#9B82FF] animate-pulse";
   if (status === "error") return "bg-rose-500";
-  return "bg-[#6B7280]";
+  return "bg-[#7A7796]";
 }
 
 export const ShowDrawer: FC<ShowDrawerProps> = ({
@@ -109,34 +109,34 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
 
   return (
     <div
-      class="fixed inset-0 bg-black/60 z-50 flex justify-end"
+      class="fixed inset-0 bg-black/65 backdrop-blur-[2px] z-50 flex justify-end"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        class="w-[min(860px,94vw)] h-screen bg-[#14161B] border-l border-[#262A36] flex flex-col overflow-hidden shadow-2xl shadow-black/70"
+        class="w-[min(860px,94vw)] h-screen bg-[#121121] border-l border-white/[0.08] flex flex-col overflow-hidden shadow-2xl shadow-black/80"
         role="dialog"
         aria-label={show.title}
       >
         <div class="flex items-center justify-between gap-4 px-6 pt-5 pb-3">
           <div class="flex items-center gap-3 min-w-0">
             <img
-              class="w-7 h-10 rounded object-cover bg-[#101216] border border-[#262A36] shrink-0"
+              class="w-7 h-10 rounded-md object-cover bg-[#0B0A14] border border-white/[0.08] shrink-0"
               src={posterUrl(show.imdbId)}
               alt=""
               onError={(e: Event) => {
                 (e.currentTarget as HTMLImageElement).style.display = "none";
               }}
             />
-            <h2 class="text-[18px] font-semibold tracking-tight text-[#F1F2F4] truncate">
+            <h2 class="text-[18px] font-semibold tracking-tight text-white truncate">
               {show.title}
               {ep ? ` · ${epCode}` : ""}
             </h2>
           </div>
           <button
             type="button"
-            class="w-8 h-8 rounded-lg grid place-items-center text-[#8A91A0] hover:text-white hover:bg-[#222631] cursor-pointer"
+            class="w-8 h-8 rounded-lg grid place-items-center text-[#9895B3] hover:text-white hover:bg-white/[0.07] cursor-pointer"
             onClick={onClose}
             title="Fechar (Esc)"
           >
@@ -144,7 +144,7 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
           </button>
         </div>
 
-        <div class="flex items-center gap-6 px-6 border-b border-[#262A36]" role="tablist">
+        <div class="flex items-center gap-6 px-6 border-b border-white/[0.08]" role="tablist">
           {(
             [
               ["episodes", `Episódios (${show.episodes.length})`, ListVideo],
@@ -158,29 +158,27 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
               role="tab"
               class={`relative inline-flex items-center gap-2 py-2.5 text-[13.5px] font-medium transition-colors cursor-pointer ${
                 activeTab === id
-                  ? "text-[#F1F2F4] after:content-[''] after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-[#F5C451]"
-                  : "text-[#8A91A0] hover:text-[#F1F2F4]"
+                  ? "text-white after:content-[''] after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-[#7B5BF5]"
+                  : "text-[#9895B3] hover:text-white"
               }`}
               onClick={() => onChangeTab(id)}
             >
-              <Icon icon={TabIcon} size={14} class={activeTab === id ? "text-[#F5C451]" : "opacity-75"} />
+              <Icon icon={TabIcon} size={14} class={activeTab === id ? "text-[#9B82FF]" : "opacity-75"} />
               {label}
             </button>
           ))}
         </div>
 
         {ep && (
-          <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-2.5 border-b border-[#262A36] bg-[#0E0F12] text-xs text-[#8A91A0]">
+          <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-2.5 border-b border-white/[0.07] bg-[#0B0A14] text-xs text-[#9895B3]">
             <div class="flex flex-wrap items-center gap-3.5 min-w-0">
-              <span class="font-mono text-[#8A91A0]">{ep.videoId}</span>
+              <span class="font-mono">{ep.videoId}</span>
               <span class="inline-flex items-center gap-1.5">
                 <span class={`w-2 h-2 rounded-full ${dotColor(ep.status)}`} />
-                <span class="text-[#D5D8E0]">{STATUS_LABEL[ep.status]}</span>
+                <span class="text-[#E2E0F0]">{STATUS_LABEL[ep.status]}</span>
               </span>
               {elapsed != null && (
-                <span class="font-mono text-[#8A91A0]">
-                  {isRunning ? fmtClock(elapsed) : fmtHuman(elapsed)}
-                </span>
+                <span class="font-mono">{isRunning ? fmtClock(elapsed) : fmtHuman(elapsed)}</span>
               )}
             </div>
 
@@ -188,14 +186,14 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
               {sub && (
                 <>
                   <a
-                    class="inline-flex items-center gap-1 text-[#F5C451] hover:text-[#F8D477] font-medium transition-colors"
+                    class="inline-flex items-center gap-1 text-[#9B82FF] hover:text-[#B9A7FF] font-medium transition-colors"
                     href={stremioEpUrl}
                   >
                     <Icon icon={Play} size={12} />
                     Assistir
                   </a>
                   <a
-                    class="inline-flex items-center gap-1 text-[#8A91A0] hover:text-white transition-colors"
+                    class="inline-flex items-center gap-1 text-[#9895B3] hover:text-white transition-colors"
                     href={`/srt/${encodeURIComponent(ep.videoId)}.srt`}
                     target="_blank"
                   >
@@ -225,7 +223,7 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
               {(ep.status === "error" || ep.status === "cancelled") && (
                 <button
                   type="button"
-                  class="inline-flex items-center gap-1 text-[#F5C451] hover:text-[#F8D477] font-medium cursor-pointer"
+                  class="inline-flex items-center gap-1 text-[#9B82FF] hover:text-[#B9A7FF] font-medium cursor-pointer"
                   onClick={() => onRetryJob(ep.videoId)}
                 >
                   <Icon icon={RotateCcw} size={12} />
@@ -237,26 +235,26 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
         )}
 
         {activeTab === "console" && (
-          <div class="flex-1 bg-[#0E0F12] overflow-y-auto px-6 py-4 font-mono text-xs leading-relaxed">
+          <div class="flex-1 bg-[#0B0A14] overflow-y-auto px-6 py-4 font-mono text-xs leading-relaxed">
             {job?.status === "error" && job.error && (
-              <div class="mb-3.5 px-3.5 py-2.5 rounded-lg bg-rose-500/12 border border-rose-500/35 text-rose-200 font-sans text-[13px]">
+              <div class="mb-3.5 px-3.5 py-2.5 rounded-xl bg-rose-500/12 border border-rose-500/35 text-rose-200 font-sans text-[13px]">
                 {job.error}
               </div>
             )}
             {logs.length > 0 ? (
               logs.map((l, idx) => (
                 <div
-                  class="grid grid-cols-[72px_minmax(0,1fr)] gap-3 py-1 border-b border-[#222631]/60"
+                  class="grid grid-cols-[72px_minmax(0,1fr)] gap-3 py-1 border-b border-white/[0.04]"
                   key={`${l.at}-${idx}`}
                 >
-                  <span class="text-[#5C6373]">{fmtTs(l.at)}</span>
-                  <span class={l.msg.startsWith("Erro:") ? "text-rose-300 break-words" : "text-[#DCDEE5] break-words"}>
+                  <span class="text-[#696685]">{fmtTs(l.at)}</span>
+                  <span class={l.msg.startsWith("Erro:") ? "text-rose-300 break-words" : "text-[#E2E0F0] break-words"}>
                     {l.msg}
                   </span>
                 </div>
               ))
             ) : (
-              <div class="text-[#5C6373]">Nenhum log de execução salvo para este episódio.</div>
+              <div class="text-[#696685]">Nenhum log de execução salvo para este episódio.</div>
             )}
           </div>
         )}
@@ -264,36 +262,36 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
         {activeTab === "metrics" && (
           <div class="flex-1 overflow-y-auto px-6 py-5">
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
-              <div class="bg-[#181A20] border border-[#262A36] rounded-lg px-3.5 py-3">
-                <div class="text-xs text-[#8A91A0]">Total</div>
-                <div class="mt-1 font-mono text-[17px] font-semibold text-[#F1F2F4]">{fmtTok(tot)}</div>
-                <div class="font-mono text-[11px] text-[#6B7280]">
+              <div class="bg-white/[0.03] border border-white/[0.07] rounded-xl px-3.5 py-3">
+                <div class="text-xs text-[#9895B3]">Total</div>
+                <div class="mt-1 font-mono text-[17px] font-semibold text-white">{fmtTok(tot)}</div>
+                <div class="font-mono text-[11px] text-[#696685]">
                   {reqs.length} {reqs.length === 1 ? "request" : "requests"}
                 </div>
               </div>
-              <div class="bg-[#181A20] border border-[#262A36] rounded-lg px-3.5 py-3">
-                <div class="flex items-center gap-1.5 text-xs text-[#8A91A0]">
+              <div class="bg-white/[0.03] border border-white/[0.07] rounded-xl px-3.5 py-3">
+                <div class="flex items-center gap-1.5 text-xs text-[#9895B3]">
                   <span class="w-2 h-2 rounded-xs bg-sky-400" />
                   Input
                 </div>
-                <div class="mt-1 font-mono text-[17px] font-semibold text-[#F1F2F4]">{fmtTok(inp)}</div>
-                <div class="font-mono text-[11px] text-[#6B7280]">{pct(inp)}</div>
+                <div class="mt-1 font-mono text-[17px] font-semibold text-white">{fmtTok(inp)}</div>
+                <div class="font-mono text-[11px] text-[#696685]">{pct(inp)}</div>
               </div>
-              <div class="bg-[#181A20] border border-[#262A36] rounded-lg px-3.5 py-3">
-                <div class="flex items-center gap-1.5 text-xs text-[#8A91A0]">
+              <div class="bg-white/[0.03] border border-white/[0.07] rounded-xl px-3.5 py-3">
+                <div class="flex items-center gap-1.5 text-xs text-[#9895B3]">
                   <span class="w-2 h-2 rounded-xs bg-emerald-400" />
                   Output
                 </div>
-                <div class="mt-1 font-mono text-[17px] font-semibold text-[#F1F2F4]">{fmtTok(out)}</div>
-                <div class="font-mono text-[11px] text-[#6B7280]">{pct(out)}</div>
+                <div class="mt-1 font-mono text-[17px] font-semibold text-white">{fmtTok(out)}</div>
+                <div class="font-mono text-[11px] text-[#696685]">{pct(out)}</div>
               </div>
-              <div class="bg-[#181A20] border border-[#262A36] rounded-lg px-3.5 py-3">
-                <div class="flex items-center gap-1.5 text-xs text-[#8A91A0]">
+              <div class="bg-white/[0.03] border border-white/[0.07] rounded-xl px-3.5 py-3">
+                <div class="flex items-center gap-1.5 text-xs text-[#9895B3]">
                   <span class="w-2 h-2 rounded-xs bg-[#F5C451]" />
                   Think
                 </div>
-                <div class="mt-1 font-mono text-[17px] font-semibold text-[#F1F2F4]">{fmtTok(thk)}</div>
-                <div class="font-mono text-[11px] text-[#6B7280]">{pct(thk)}</div>
+                <div class="mt-1 font-mono text-[17px] font-semibold text-white">{fmtTok(thk)}</div>
+                <div class="font-mono text-[11px] text-[#696685]">{pct(thk)}</div>
               </div>
             </div>
 
@@ -310,10 +308,10 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
                   const isOpen = Boolean(openReasons[rKey]);
 
                   return (
-                    <div class="bg-[#181A20] border border-[#262A36] rounded-lg px-4 py-3.5" key={rKey}>
+                    <div class="bg-white/[0.03] border border-white/[0.07] rounded-xl px-4 py-3.5" key={rKey}>
                       <div class="flex items-center justify-between gap-3 mb-2.5">
-                        <span class="text-[13.5px] font-semibold text-[#F1F2F4]">{r.label}</span>
-                        <div class="flex items-center gap-3 font-mono text-xs text-[#8A91A0]">
+                        <span class="text-[13.5px] font-semibold text-white">{r.label}</span>
+                        <div class="flex items-center gap-3 font-mono text-xs text-[#9895B3]">
                           <span class={r.cuesGot < r.cuesSent ? "text-[#F5C451]" : ""}>
                             {r.cuesGot}/{r.cuesSent} falas
                           </span>
@@ -328,23 +326,23 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
 
                       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3 text-xs">
                         <div>
-                          <span class="block text-[11px] text-[#6B7280]">Input</span>
-                          <span class="font-mono text-[#F1F2F4]">
+                          <span class="block text-[11px] text-[#696685]">Input</span>
+                          <span class="font-mono text-white">
                             {fmtTok(rIn)}
                             {rCache ? ` (+${fmtTok(rCache)})` : ""}
                           </span>
                         </div>
                         <div>
-                          <span class="block text-[11px] text-[#6B7280]">Output</span>
-                          <span class="font-mono text-[#F1F2F4]">{fmtTok(rOut)}</span>
+                          <span class="block text-[11px] text-[#696685]">Output</span>
+                          <span class="font-mono text-white">{fmtTok(rOut)}</span>
                         </div>
                         <div>
-                          <span class="block text-[11px] text-[#6B7280]">Think</span>
-                          <span class="font-mono text-[#F1F2F4]">{fmtTok(rThk)}</span>
+                          <span class="block text-[11px] text-[#696685]">Think</span>
+                          <span class="font-mono text-white">{fmtTok(rThk)}</span>
                         </div>
                         <div>
-                          <span class="block text-[11px] text-[#6B7280]">Modelo</span>
-                          <span class="font-mono text-[11px] text-[#F1F2F4] truncate block">
+                          <span class="block text-[11px] text-[#696685]">Modelo</span>
+                          <span class="font-mono text-[11px] text-white truncate block">
                             {r.model.split("/").pop()}
                           </span>
                         </div>
@@ -354,7 +352,7 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
                         <>
                           <button
                             type="button"
-                            class="mt-2.5 w-full px-2.5 py-1.5 rounded-md border border-[#262A36] hover:border-[#363C4D] bg-[#0E0F12] text-xs text-[#8A91A0] hover:text-white flex items-center justify-between cursor-pointer"
+                            class="mt-2.5 w-full px-3 py-1.5 rounded-lg border border-white/[0.08] hover:border-white/[0.18] bg-[#0B0A14] text-xs text-[#9895B3] hover:text-white flex items-center justify-between cursor-pointer"
                             onClick={() =>
                               setOpenReasons((prev) => ({ ...prev, [rKey]: !prev[rKey] }))
                             }
@@ -363,7 +361,7 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
                             <Icon icon={isOpen ? ChevronUp : ChevronDown} size={14} />
                           </button>
                           {isOpen && (
-                            <pre class="mt-2 p-3 rounded-md bg-[#0E0F12] border-l-2 border-[#F5C451] text-[#D0D3DC] font-mono text-xs leading-relaxed whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
+                            <pre class="mt-2 p-3 rounded-lg bg-[#0B0A14] border-l-2 border-[#7B5BF5] text-[#D8D6E8] font-mono text-xs leading-relaxed whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
                               {r.reasoningText}
                             </pre>
                           )}
@@ -373,7 +371,7 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
                   );
                 })
               ) : (
-                <div class="text-[13px] text-[#8A91A0]">
+                <div class="text-[13px] text-[#9895B3]">
                   As métricas detalhadas por lote aparecem assim que o modelo responder.
                 </div>
               )}
@@ -385,7 +383,7 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
           <div class="flex-1 overflow-y-auto px-6 py-5">
             {Array.from(seasons.entries()).map(([seasonTitle, eps]) => (
               <div key={seasonTitle} class="mb-5 last:mb-0">
-                <div class="text-xs font-semibold text-[#8A91A0] mb-2">
+                <div class="text-xs font-semibold text-[#9895B3] mb-2">
                   {seasonTitle} ({eps.length})
                 </div>
                 <div class="flex flex-col gap-1">
@@ -400,14 +398,14 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
                     return (
                       <div
                         key={item.videoId}
-                        class={`grid grid-cols-[66px_minmax(0,1fr)_auto] sm:grid-cols-[66px_minmax(0,1fr)_82px_68px_auto] items-center gap-3 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${
+                        class={`grid grid-cols-[66px_minmax(0,1fr)_auto] sm:grid-cols-[66px_minmax(0,1fr)_82px_68px_auto] items-center gap-3 px-3 py-2 rounded-xl border cursor-pointer transition-colors ${
                           isSel
-                            ? "bg-[#222631] border-[#363C4D]"
-                            : "border-transparent hover:bg-[#181A20]"
+                            ? "bg-[#7B5BF5]/15 border-[#7B5BF5]/45"
+                            : "border-transparent hover:bg-white/[0.04]"
                         }`}
                         onClick={() => onSelectEpisode(item.videoId)}
                       >
-                        <span class="font-mono text-xs font-semibold text-[#F1F2F4]">
+                        <span class="font-mono text-xs font-semibold text-white">
                           {parseEpCode(item.videoId, item.season, item.episode)}
                         </span>
 
@@ -415,7 +413,7 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
                           <span class={`w-2 h-2 rounded-full shrink-0 ${dotColor(item.status)}`} />
                           <span
                             class={`text-xs truncate ${
-                              item.status === "error" ? "text-rose-300" : "text-[#8A91A0]"
+                              item.status === "error" ? "text-rose-300" : "text-[#9895B3]"
                             }`}
                           >
                             {item.status === "error" && item.job?.error
@@ -426,11 +424,11 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
                           </span>
                         </span>
 
-                        <span class="hidden sm:block font-mono text-xs text-[#8A91A0]">
+                        <span class="hidden sm:block font-mono text-xs text-[#9895B3]">
                           {itemTot > 0 ? fmtTok(itemTot) : "—"}
                         </span>
 
-                        <span class="hidden sm:block font-mono text-xs text-[#8A91A0] text-right">
+                        <span class="hidden sm:block font-mono text-xs text-[#9895B3] text-right">
                           {item.status === "running" && item.job?.started_at
                             ? fmtClock(Math.max(0, now - item.job.started_at))
                             : fmtHuman(item.durationMs)}
@@ -442,7 +440,7 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
                         >
                           {item.subtitle && (
                             <a
-                              class="inline-flex items-center gap-1 h-7 px-2.5 rounded-md bg-[#222631] hover:bg-[#F5C451] text-[#F1F2F4] hover:text-[#111318] text-xs font-medium transition-colors"
+                              class="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-[#7B5BF5] hover:bg-[#8E72F7] text-white text-xs font-medium transition-colors"
                               href={watchUrl}
                             >
                               <Icon icon={Play} size={11} />
@@ -452,7 +450,7 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
                           {(item.status === "error" || item.status === "cancelled") && (
                             <button
                               type="button"
-                              class="inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-[#262A36] bg-[#14161B] hover:bg-[#222631] text-xs font-medium text-[#F1F2F4] cursor-pointer"
+                              class="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-white/[0.07] hover:bg-white/[0.12] text-xs font-medium text-white cursor-pointer"
                               onClick={() => onRetryJob(item.videoId)}
                             >
                               <Icon icon={RotateCcw} size={11} />
@@ -461,13 +459,14 @@ export const ShowDrawer: FC<ShowDrawerProps> = ({
                           )}
                           <button
                             type="button"
-                            class="inline-flex items-center gap-1 h-7 px-2 rounded-md text-xs text-[#8A91A0] hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                            class="inline-flex items-center gap-1 h-7 px-2 rounded-full text-xs text-[#9895B3] hover:text-white hover:bg-white/[0.07] cursor-pointer"
                             onClick={() => {
                               onSelectEpisode(item.videoId);
                               onChangeTab("console");
                             }}
+                            title="Abrir console"
                           >
-                            <Icon icon={Terminal} size={12} />
+                            <Icon icon={Terminal} size={13} />
                           </button>
                         </div>
                       </div>
