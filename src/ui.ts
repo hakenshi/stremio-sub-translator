@@ -890,9 +890,13 @@ export function renderDashboard(config: AppConfig): string {
       </div>
 
       <div class="addon-foot">
+        <a class="addon-foot-btn" style="text-decoration:none;border-color:rgba(242,201,76,0.45);color:var(--gold);" href="${manifestUrl.replace(/^https?:\/\//, "stremio://")}">
+          <span>Instalar no Stremio</span>
+          <span class="kbd">1 clique</span>
+        </a>
         <button class="addon-foot-btn" onclick="copyManifest()">
-          <span>Copiar link do Stremio</span>
-          <span class="kbd">addon</span>
+          <span>Copiar link do addon</span>
+          <span class="kbd">copiar</span>
         </button>
         <div class="addon-foot-url" id="manifestUrl">${manifestUrl}</div>
       </div>
@@ -1581,25 +1585,35 @@ export function renderDashboard(config: AppConfig): string {
         g.items.sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0));
         const timed = g.items.filter(x => x.duration_ms != null && x.duration_ms > 0);
         const avg = timed.length ? timed.reduce((a, b) => a + b.duration_ms, 0) / timed.length : null;
+        const firstType = g.items[0]?.media_type === 'movie' ? 'movie' : 'series';
+        const showStremioUrl = 'stremio:///detail/' + firstType + '/' + encodeURIComponent(g.imdbId);
 
         html += '<div class="show-section">' +
           '<img class="show-poster" src="' + posterUrl(g.imdbId) + '" alt="" onerror="this.style.visibility=\\'hidden\\'" />' +
           '<div>' +
             '<div class="show-head">' +
               '<h3 class="show-title">' + esc(g.title) + '</h3>' +
-              '<span class="show-stats">' + g.items.length + (g.items.length === 1 ? ' episódio' : ' episódios') + (avg ? ' · média ' + fmtHuman(avg) : '') + '</span>' +
+              '<div style="display:flex;align-items:center;gap:10px;">' +
+                '<span class="show-stats">' + g.items.length + (g.items.length === 1 ? ' episódio' : ' episódios') + (avg ? ' · média ' + fmtHuman(avg) : '') + '</span>' +
+                '<a class="btn btn-xs" style="text-decoration:none;color:var(--gold);border-color:rgba(242,201,76,0.35);" href="' + showStremioUrl + '">Abrir no Stremio</a>' +
+              '</div>' +
             '</div>' +
             '<div class="ep-list">' +
               g.items.map(s => {
                 const ep = parseEpCode(s.video_id, s.season, s.episode);
                 const src = s.source_kind === 'embedded' ? s.source_lang + ' embutida' : s.source_lang + ' original';
                 const sync = Number(s.sync_offset) !== 0 ? ' · sync ' + (s.sync_offset > 0 ? '+' : '') + Number(s.sync_offset).toFixed(2) + 's' : '';
+                const mt = s.media_type === 'movie' ? 'movie' : 'series';
+                const epStremioUrl = mt === 'movie'
+                  ? 'stremio:///detail/movie/' + encodeURIComponent(s.imdb_id)
+                  : 'stremio:///detail/series/' + encodeURIComponent(s.imdb_id) + '/' + encodeURIComponent(s.video_id);
                 return '<div class="ep-row">' +
                   '<span class="ep-code gold">' + esc(ep) + '</span>' +
                   '<span class="ep-meta">' + esc(src) + ' · ' + esc(s.cue_count) + ' falas' + esc(sync) + '</span>' +
                   '<span class="mono-time">' + fmtHuman(s.duration_ms) + '</span>' +
                   '<div class="ep-links">' +
-                    '<a href="/srt/' + encodeURIComponent(s.video_id) + '.srt" target="_blank">Baixar .srt</a>' +
+                    '<a style="color:var(--gold);font-weight:600;" href="' + epStremioUrl + '">Assistir</a>' +
+                    '<a style="color:var(--muted);" href="/srt/' + encodeURIComponent(s.video_id) + '.srt" target="_blank">.srt</a>' +
                     '<button class="btn btn-danger" onclick="deleteSub(\\'' + esc(s.video_id) + '\\')">Remover</button>' +
                   '</div>' +
                 '</div>';
