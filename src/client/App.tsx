@@ -3,7 +3,7 @@ import { ProjectsView } from "./components/ProjectsView";
 import { QueueView } from "./components/QueueView";
 import { QuickBar } from "./components/QuickBar";
 import { SettingsView } from "./components/SettingsView";
-import { ShowDrawer } from "./components/ShowDrawer";
+import { ShowView } from "./components/ShowView";
 import { Sidebar } from "./components/Sidebar";
 import { buildShowGroups } from "./groupShows";
 import type { DrawerTab, QueueFilter, StatusResponse, TabId } from "./types";
@@ -22,9 +22,9 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
   const [activeTab, setActiveTab] = useState<TabId>("shows");
   const [queueFilter, setQueueFilter] = useState<QueueFilter>("active");
 
-  const [drawerShowId, setDrawerShowId] = useState<string | null>(null);
-  const [drawerVideoId, setDrawerVideoId] = useState<string | null>(null);
-  const [drawerTab, setDrawerTab] = useState<DrawerTab>("episodes");
+  const [selectedShowId, setSelectedShowId] = useState<string | null>(null);
+  const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
+  const [epSubTab, setEpSubTab] = useState<"console" | "metrics">("metrics");
 
   const [toast, setToast] = useState<{ msg: string; visible: boolean }>({
     msg: "",
@@ -66,21 +66,25 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
   const jobs = state?.jobs ?? [];
   const subtitles = state?.subtitles ?? [];
   const shows = useMemo(() => buildShowGroups(jobs, subtitles), [jobs, subtitles]);
-  const drawerShow = drawerShowId ? shows.find((s) => s.imdbId === drawerShowId) ?? null : null;
+  const selectedShow = selectedShowId ? shows.find((s) => s.imdbId === selectedShowId) ?? null : null;
 
   const targetLang = state?.config?.targetLang || boot.targetLang;
   const concurrency = state?.config?.seasonConcurrency || boot.concurrency;
   const effectiveNow = now + clockOffsetMs;
 
-  const openDrawer = useCallback((imdbId: string, videoId?: string, tab: DrawerTab = "episodes") => {
-    setDrawerShowId(imdbId);
-    setDrawerVideoId(videoId ?? null);
-    setDrawerTab(tab);
+  const openShow = useCallback((imdbId: string, videoId?: string, tab?: DrawerTab) => {
+    setActiveTab("shows");
+    setSelectedShowId(imdbId);
+    setSelectedVideoId(videoId ?? null);
+    setEpSubTab(tab === "console" ? "console" : "metrics");
   }, []);
 
-  const closeDrawer = useCallback(() => {
-    setDrawerShowId(null);
-    setDrawerVideoId(null);
+  const handleSelectTab = useCallback((tab: TabId) => {
+    setActiveTab(tab);
+    if (tab === "shows") {
+      setSelectedShowId(null);
+      setSelectedVideoId(null);
+    }
   }, []);
 
   const copyManifest = () => {
@@ -91,6 +95,14 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
   const cancelJob = async (videoId: string) => {
     await fetch(`/api/jobs/${encodeURIComponent(videoId)}/cancel`, { method: "POST" });
     showToast("Tradução cancelada");
+    await refresh();
+  };
+
+  const cancelMany = async (videoIds: string[]) => {
+    await Promise.all(
+      videoIds.map((id) => fetch(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" }))
+    );
+    showToast(`${videoIds.length} traduções canceladas`);
     await refresh();
   };
 
@@ -107,14 +119,18 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
     await refresh();
   };
 
-  const retryAllErrors = async () => {
-    const errs = jobs.filter((j) => j.status === "error");
+  const retryMany = async (videoIds: string[]) => {
     await Promise.all(
-      errs.map((j) => fetch(`/api/jobs/${encodeURIComponent(j.video_id)}/retry`, { method: "POST" }))
+      videoIds.map((id) => fetch(`/api/jobs/${encodeURIComponent(id)}/retry`, { method: "POST" }))
     );
-    showToast(`${errs.length} episódios reenfileirados`);
-    setQueueFilter("active");
+    showToast(`${videoIds.length} episódios reenfileirados`);
     await refresh();
+  };
+
+  const retryAllErrors = async () => {
+    const errs = jobs.filter((j) => j.status === "error").map((j) => j.video_id);
+    await retryMany(errs);
+    setQueueFilter("active");
   };
 
   const clearInactive = async () => {
@@ -133,7 +149,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
       <div class="grid grid-cols-1 md:grid-cols-[68px_minmax(0,1fr)] min-h-screen md:h-screen md:overflow-hidden">
         <Sidebar
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={handleSelectTab}
           targetLang={targetLang}
           manifestUrl={boot.manifestUrl}
           showCount={shows.length}
@@ -152,8 +168,28 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
             />
           </header>
 
-          {activeTab === "shows" && (
-            <ProjectsView shows={shows} onOpenDrawer={openDrawer} />
+          {activeTab === "shows" && selectedShow && (
+            <ShowView
+              show={selectedShow}
+              selectedVideoId={selectedVideoId}
+              activeSubTab={epSubTab}
+              now={effectiveNow}
+              onBack={() => {
+                setSelectedShowId(null);
+                setSelectedVideoId(null);
+              }}
+              onSelectEpisode={setSelectedVideoId}
+              onChangeSubTab={setEpSubTab}
+              onCancelJob={(id) => void cancelJob(id)}
+              onRetryJob={(id) => void retryJob(id)}
+              onRetryShowErrors={(ids) => void retryMany(ids)}
+              onCancelShowActive={(ids) => void cancelMany(ids)}
+              onDeleteSubtitle={(id) => void deleteSubtitle(id)}
+            />
+          )}
+
+          {activeTab === "shows" && !selectedShow && (
+            <ProjectsView shows={shows} onOpenDrawer={openShow} />
           )}
 
           {activeTab === "queue" && (
@@ -163,7 +199,7 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
               now={effectiveNow}
               filter={queueFilter}
               onChangeFilter={setQueueFilter}
-              onInspectJob={openDrawer}
+              onInspectJob={openShow}
               onCancelJob={(id) => void cancelJob(id)}
               onRetryJob={(id) => void retryJob(id)}
               onRetryAllErrors={() => void retryAllErrors()}
@@ -182,19 +218,6 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
           )}
         </div>
       </div>
-
-      <ShowDrawer
-        show={drawerShow}
-        selectedVideoId={drawerVideoId}
-        activeTab={drawerTab}
-        now={effectiveNow}
-        onChangeTab={setDrawerTab}
-        onSelectEpisode={setDrawerVideoId}
-        onClose={closeDrawer}
-        onCancelJob={(id) => void cancelJob(id)}
-        onRetryJob={(id) => void retryJob(id)}
-        onDeleteSubtitle={(id) => void deleteSubtitle(id)}
-      />
 
       <div
         class={`fixed right-5 bottom-5 z-[70] bg-zinc-900 border border-zinc-700 text-zinc-100 px-4 py-2.5 rounded-xl text-[13px] font-medium shadow-2xl shadow-black/70 transition-all duration-150 pointer-events-none ${
