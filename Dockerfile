@@ -19,6 +19,8 @@ COPY tsconfig.json ./
 COPY public ./public
 COPY src ./src
 
+RUN bun run build:client
+
 ENV HOST=0.0.0.0
 ENV PORT=3333
 ENV PUBLIC_BASE_URL=http://localhost:3333

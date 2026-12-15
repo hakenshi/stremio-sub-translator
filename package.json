@@ -4,12 +4,14 @@
   "description": "Automatic integral Stremio subtitle translator powered by Hono, Bun, SQLite, and OpenCode SDK.",
   "type": "module",
   "scripts": {
-    "dev": "bun --watch src/index.ts",
-    "start": "bun run src/index.ts",
+    "build:client": "bun build src/client/main.tsx --target=browser --outdir=public --entry-naming=app.js --minify",
+    "dev": "bun run build:client && bun --watch src/index.ts",
+    "start": "bun run build:client && bun run src/index.ts",
     "typecheck": "bunx tsc --noEmit"
   },
   "dependencies": {
     "@opencode-ai/sdk": "^1.19.6",
+    "date-fns": "^4.4.0",
     "hono": "^5.0.3"
   },
   "devDependencies": {

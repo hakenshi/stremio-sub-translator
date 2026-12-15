@@ -5,4 +5,5 @@ data/
 *.db-shm
 .env
 dist/
+public/app.js
 .DS_Store
