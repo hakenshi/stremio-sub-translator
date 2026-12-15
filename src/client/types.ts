@@ -1,12 +1,22 @@
 export type TabId = "shows" | "queue" | "settings";
 export type QueueFilter = "active" | "error" | "done" | "all";
 export type DrawerTab = "console" | "metrics" | "episodes";
+export type BackendKind = "opencode" | "pi-ai";
+export type ReasoningLevel = "off" | "minimal" | "low" | "medium" | "high";
 
 export interface PublicConfig {
+  backend: BackendKind;
+  provider: string;
+  model: string;
+  fullModel: string;
+  opencodeModel: string;
+  hasApiKey: boolean;
+  apiKeyMasked: string;
+  baseUrl: string;
+  reasoning: ReasoningLevel;
+  temperature: number | null;
   targetLang: string;
   stremioLangCode: string;
-  model: string;
-  opencodeModel: string;
   seasonConcurrency: number;
   maxCuesPerCall: number;
   autoTranslateOnPlay: boolean;
@@ -38,7 +48,7 @@ export interface RequestLog {
 
 export interface JobRecord {
   video_id: string;
-  media_type: string;
+  media_type?: string;
   show_title: string | null;
   status: "queued" | "running" | "done" | "error" | "cancelled";
   started_at: number | null;

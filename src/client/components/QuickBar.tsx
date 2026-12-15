@@ -1,8 +1,128 @@
 import { useEffect, useRef, useState, type FC } from "hono/jsx/dom";
+import { css, cx } from "hono/jsx/dom/css";
 import { Search, X } from "lucide";
 import { looksLikeLink, posterUrl } from "../format";
+import { pillBtn, pillBtnActive, pillBtnSecondary } from "../styles";
 import type { ResolvedShow, SearchMatch } from "../types";
 import { Icon } from "./Icon";
+
+const wrapCls = css`
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+`;
+
+const pillInputBox = css`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 14px 0 16px;
+  border-radius: 999px;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  transition: border-color 120ms ease, background 120ms ease;
+  &:focus-within {
+    border-color: #52525b;
+  }
+`;
+
+const pillInput = css`
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13.5px;
+  outline: none;
+  &::placeholder {
+    color: var(--subtle);
+  }
+`;
+
+const clearBtn = css`
+  border: 0;
+  background: transparent;
+  color: var(--subtle);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  &:hover {
+    color: var(--ink);
+  }
+`;
+
+const popoverCls = css`
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(540px, calc(100vw - 32px));
+  background: #121215;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+  z-index: 40;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+`;
+
+const resolvedRow = css`
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+`;
+
+const posterImg = css`
+  width: 56px;
+  height: 84px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+`;
+
+const chipsRow = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+`;
+
+const actionsRow = css`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+`;
+
+const pickBtn = css`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background: var(--hover);
+  }
+`;
+
+const pickThumb = css`
+  width: 32px;
+  height: 48px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--bg);
+  flex-shrink: 0;
+`;
 
 interface QuickBarProps {
   onEnqueued: (message: string) => void;
@@ -89,7 +209,7 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
       const payload = meta
         ? {
             imdbId: meta.id,
-            mediaType: meta.type,
+            mediaType: meta.type === "movie" ? "movie" : "series",
             season: meta.type === "movie" ? "all" : scope,
           }
         : { query: trimmed, season: "all" };
@@ -201,11 +321,11 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
     : "";
 
   return (
-    <div class="relative w-full max-w-[460px] mx-auto">
-      <div class="flex items-center gap-2.5 h-10 pl-4 pr-3 rounded-full bg-zinc-900 hover:bg-zinc-800/80 focus-within:bg-zinc-900 border border-zinc-800 focus-within:border-zinc-600 transition-colors">
+    <div class={wrapCls}>
+      <div class={pillInputBox}>
         <input
           ref={inputRef}
-          class="flex-1 min-w-0 bg-transparent text-[13.5px] text-zinc-100 placeholder:text-zinc-500 outline-none"
+          class={pillInput}
           value={value}
           placeholder="Buscar série ou colar link do Stremio (Ctrl+V)"
           onInput={(e) => handleInput((e.target as HTMLInputElement).value)}
@@ -213,49 +333,53 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
           autocomplete="off"
         />
         {value ? (
-          <button
-            type="button"
-            class="text-zinc-500 hover:text-zinc-200 cursor-pointer"
-            onClick={clear}
-            title="Limpar"
-          >
+          <button type="button" class={clearBtn} onClick={clear} title="Limpar">
             <Icon icon={X} size={15} />
           </button>
         ) : (
-          <Icon icon={Search} size={15} class="text-zinc-500" />
+          <span style={{ color: "var(--subtle)" }}>
+            <Icon icon={Search} size={15} />
+          </span>
         )}
       </div>
 
       {open && (
-        <div class="absolute top-[calc(100%+10px)] left-1/2 -translate-x-1/2 w-[min(540px,calc(100vw-32px))] bg-[#121215] border border-zinc-800 rounded-2xl p-4 z-40 shadow-2xl shadow-black/80">
-          {statusMsg && <div class="text-xs text-zinc-400">{statusMsg}</div>}
-          {errorMsg && <div class="text-xs text-[#D97777]">{errorMsg}</div>}
+        <div class={popoverCls}>
+          {statusMsg && <div style={{ fontSize: "12px", color: "var(--muted)" }}>{statusMsg}</div>}
+          {errorMsg && <div style={{ fontSize: "12px", color: "var(--err-text)" }}>{errorMsg}</div>}
 
           {resolved && (
-            <div class="flex gap-4 items-start">
+            <div class={resolvedRow}>
               <img
-                class="w-14 h-21 rounded-lg object-cover bg-zinc-950 border border-zinc-800 shrink-0"
+                class={posterImg}
                 src={posterUrl(resolved.id)}
                 alt=""
                 onError={(e: Event) => {
                   (e.currentTarget as HTMLImageElement).style.visibility = "hidden";
                 }}
               />
-              <div class="flex-1 min-w-0">
-                <div class="text-[15px] font-semibold text-zinc-100 truncate">{resolved.name}</div>
-                <div class="text-xs text-zinc-400 mt-0.5">
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div
+                  style={{
+                    fontSize: "15px",
+                    fontWeight: 600,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {resolved.name}
+                </div>
+                <div style={{ fontSize: "12px", color: "var(--muted)", marginTop: "2px" }}>
                   {countTxt} · idioma original: {resolved.originalLang}
                 </div>
 
                 {resolved.type !== "movie" && resolved.seasons.length > 0 && (
-                  <div class="flex flex-wrap gap-1.5 mt-3">
+                  <div class={chipsRow}>
                     <button
                       type="button"
-                      class={`h-7 px-3 rounded-full text-xs cursor-pointer transition-colors ${
-                        scope === "all"
-                          ? "bg-zinc-100 text-zinc-950 font-medium"
-                          : "bg-zinc-800/80 text-zinc-400 hover:text-zinc-100"
-                      }`}
+                      class={cx(pillBtn, scope === "all" ? pillBtnActive : pillBtnSecondary)}
+                      style={{ height: "28px", fontSize: "12px", padding: "0 12px" }}
                       onClick={() => setScope("all")}
                     >
                       Todas ({resolved.totalEpisodes})
@@ -264,11 +388,8 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                       <button
                         key={s.season}
                         type="button"
-                        class={`h-7 px-3 rounded-full text-xs cursor-pointer transition-colors ${
-                          scope === s.season
-                            ? "bg-zinc-100 text-zinc-950 font-medium"
-                            : "bg-zinc-800/80 text-zinc-400 hover:text-zinc-100"
-                        }`}
+                        class={cx(pillBtn, scope === s.season ? pillBtnActive : pillBtnSecondary)}
+                        style={{ height: "28px", fontSize: "12px", padding: "0 12px" }}
                         onClick={() => setScope(s.season)}
                       >
                         T{s.season} ({s.episodeCount})
@@ -277,20 +398,17 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
                   </div>
                 )}
 
-                <div class="flex items-center gap-2 mt-3.5">
+                <div class={actionsRow}>
                   <button
                     type="button"
-                    class="h-8 px-4 rounded-full bg-zinc-100 hover:bg-white disabled:opacity-50 text-zinc-950 text-xs font-semibold cursor-pointer transition-colors"
+                    class={cx(pillBtn, pillBtnActive)}
+                    style={{ height: "32px", fontSize: "12.5px", fontWeight: 600 }}
                     disabled={submitting}
                     onClick={() => void submitTranslate()}
                   >
                     {buttonLabel}
                   </button>
-                  <button
-                    type="button"
-                    class="h-8 px-3 rounded-full text-xs text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
-                    onClick={clear}
-                  >
+                  <button type="button" class={pillBtn} onClick={clear}>
                     Cancelar
                   </button>
                 </div>
@@ -299,25 +417,35 @@ export const QuickBar: FC<QuickBarProps> = ({ onEnqueued, onToast }) => {
           )}
 
           {!resolved && matches.length > 0 && (
-            <div class="flex flex-col gap-1">
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
               {matches.slice(0, 6).map((m) => (
                 <button
                   key={`${m.type}:${m.id}`}
                   type="button"
-                  class="flex items-center gap-3 w-full px-2.5 py-2 rounded-xl hover:bg-zinc-800/70 text-left cursor-pointer transition-colors"
+                  class={pickBtn}
                   onClick={() => void resolveLink(m.id, m.type)}
                 >
                   <img
-                    class="w-8 h-12 rounded-md object-cover bg-zinc-950 shrink-0"
+                    class={pickThumb}
                     src={posterUrl(m.id)}
                     alt=""
                     onError={(e: Event) => {
                       (e.currentTarget as HTMLImageElement).style.visibility = "hidden";
                     }}
                   />
-                  <div class="min-w-0">
-                    <div class="text-[13.5px] font-medium text-zinc-100 truncate">{m.name}</div>
-                    <div class="text-xs text-zinc-500">
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: "13.5px",
+                        fontWeight: 500,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {m.name}
+                    </div>
+                    <div style={{ fontSize: "12px", color: "var(--subtle)" }}>
                       {m.type === "movie" ? "Filme" : "Série"}
                       {m.year ? ` · ${m.year}` : ""}
                     </div>

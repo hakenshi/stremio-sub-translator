@@ -1,8 +1,26 @@
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: stremio-sub-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   stremio-sub-translator:
     build: .
     container_name: stremio-sub-translator
     restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
     ports:
       - "127.0.0.1:3333:3333"
     extra_hosts:
@@ -11,6 +29,7 @@ services:
       HOST: "0.0.0.0"
       PORT: "3333"
       PUBLIC_BASE_URL: "http://localhost:3333"
+      REDIS_URL: "redis://redis:6379"
       TARGET_LANG: "${TARGET_LANG:-pt-BR}"
       STREMIO_LANG_CODE: "${STREMIO_LANG_CODE:-pob}"
       STRIP_HONORIFICS: "${STRIP_HONORIFICS:-true}"
@@ -26,3 +45,4 @@ services:
 
 volumes:
   opencode_data:
+  redis_data:

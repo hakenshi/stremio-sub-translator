@@ -65,7 +65,8 @@ export function buildShowGroups(jobs: JobRecord[], subtitles: SubtitleRecord[]):
 
   for (const j of jobs) {
     const parsed = parseIdParts(j.video_id);
-    const show = ensureShow(parsed.imdbId, j.show_title, j.media_type);
+    const mt = j.media_type ?? (j.video_id.includes(":") ? "series" : "movie");
+    const show = ensureShow(parsed.imdbId, j.show_title, mt);
     const existing = show.epMap.get(j.video_id);
     const mergedStatus =
       j.status === "running" || j.status === "queued"
@@ -77,7 +78,7 @@ export function buildShowGroups(jobs: JobRecord[], subtitles: SubtitleRecord[]):
     show.epMap.set(j.video_id, {
       videoId: j.video_id,
       imdbId: parsed.imdbId,
-      mediaType: j.media_type === "movie" ? "movie" : "series",
+      mediaType: mt === "movie" ? "movie" : "series",
       season: existing?.season ?? parsed.season,
       episode: existing?.episode ?? parsed.episode,
       status: mergedStatus,

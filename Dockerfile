@@ -16,7 +16,6 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
 
 COPY tsconfig.json ./
-COPY public ./public
 COPY src ./src
 
 RUN bun run build:client

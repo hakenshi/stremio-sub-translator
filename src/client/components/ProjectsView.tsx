@@ -1,8 +1,184 @@
 import { useMemo, useState, type FC } from "hono/jsx/dom";
+import { css, cx } from "hono/jsx/dom/css";
 import { AlertCircle, Check, Film, Loader2, Play } from "lucide";
 import { posterUrl } from "../format";
+import { emptyBox, numCls, pillBtn, pillBtnActive, pillBtnSecondary, spinCls } from "../styles";
 import type { DrawerTab, ShowGroup } from "../types";
 import { Icon } from "./Icon";
+
+const scrollArea = css`
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 40px 56px;
+  @media (max-width: 768px) {
+    padding: 8px 20px 48px;
+  }
+`;
+
+const container = css`
+  max-width: 1440px;
+  margin: 0 auto;
+  width: 100%;
+`;
+
+const filterBar = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 28px;
+`;
+
+const dividerV = css`
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  margin: 0 8px;
+`;
+
+const posterGrid = css`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 28px 20px;
+`;
+
+const cardCls = css`
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+`;
+
+const posterFrame = css`
+  position: relative;
+  aspect-ratio: 2 / 3;
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  transition: transform 140ms ease, border-color 140ms ease;
+  &:hover {
+    transform: translateY(-2px);
+    border-color: #71717a;
+  }
+  &:hover .poster-hover-overlay {
+    opacity: 1;
+  }
+`;
+
+const posterImg = css`
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+`;
+
+const cornerCheck = css`
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(244, 244, 245, 0.95);
+  color: var(--bg);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+`;
+
+const cornerPill = css`
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(9, 9, 11, 0.86);
+  backdrop-filter: blur(4px);
+  border: 1px solid var(--border-hi);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+`;
+
+const cornerErr = css`
+  border-color: rgba(185, 74, 74, 0.65);
+  color: #e08a8a;
+`;
+
+const cornerRightPill = css`
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(9, 9, 11, 0.8);
+  color: #e4e4e7;
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+`;
+
+const hoverOverlay = css`
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.14) 55%, transparent);
+  opacity: 0;
+  transition: opacity 140ms ease;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 10px;
+`;
+
+const playBubble = css`
+  pointer-events: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  &:hover {
+    background: #ffffff;
+  }
+`;
+
+const progTrack = css`
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(0, 0, 0, 0.7);
+`;
+
+const progFill = css`
+  height: 100%;
+  background: #e4e4e7;
+`;
+
+const titleCls = css`
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #d4d4d8;
+  text-align: center;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+`;
 
 interface ProjectsViewProps {
   shows: ShowGroup[];
@@ -29,9 +205,9 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
   }, [shows, filter, sort]);
 
   return (
-    <div class="flex-1 overflow-y-auto px-5 md:px-10 pt-2 pb-14">
-      <div class="max-w-[1440px] mx-auto w-full">
-        <div class="flex flex-wrap items-center gap-1.5 mb-7">
+    <div class={scrollArea}>
+      <div class={container}>
+        <div class={filterBar}>
           {(
             [
               ["all", "Todos"],
@@ -43,18 +219,14 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
             <button
               key={id}
               type="button"
-              class={`h-8 px-4 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
-                filter === id
-                  ? "bg-zinc-100 text-zinc-950"
-                  : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900"
-              }`}
+              class={cx(pillBtn, filter === id && pillBtnActive)}
               onClick={() => setFilter(id)}
             >
               {label}
             </button>
           ))}
 
-          <span class="w-px h-4 bg-zinc-800 mx-2" />
+          <span class={dividerV} />
 
           {(
             [
@@ -66,11 +238,7 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
             <button
               key={id}
               type="button"
-              class={`h-8 px-3 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
-                sort === id
-                  ? "bg-zinc-800 text-zinc-100"
-                  : "text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900"
-              }`}
+              class={cx(pillBtn, sort === id && pillBtnSecondary)}
               onClick={() => setSort(id)}
             >
               {label}
@@ -79,18 +247,32 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
         </div>
 
         {visibleShows.length === 0 ? (
-          <div class="border border-dashed border-zinc-800 rounded-2xl px-6 py-20 text-center bg-zinc-950/40">
-            <div class="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 grid place-items-center mx-auto mb-3.5 text-zinc-500">
+          <div class={emptyBox}>
+            <div
+              style={{
+                width: "44px",
+                height: "44px",
+                borderRadius: "12px",
+                background: "var(--elevated)",
+                border: "1px solid var(--border)",
+                display: "grid",
+                placeItems: "center",
+                margin: "0 auto 14px",
+                color: "var(--subtle)",
+              }}
+            >
               <Icon icon={Film} size={20} />
             </div>
-            <h3 class="text-[15px] font-semibold text-zinc-200 mb-1">Sua biblioteca está vazia</h3>
-            <p class="text-[13px] text-zinc-500 max-w-md mx-auto">
-              Cole o link de qualquer série ou filme do Stremio com{" "}
-              <kbd class="tabular-nums text-zinc-300">Ctrl+V</kbd> ou busque pelo nome lá em cima.
+            <h3 style={{ margin: "0 0 6px", fontSize: "15px", fontWeight: 600, color: "var(--ink)" }}>
+              Sua biblioteca está vazia
+            </h3>
+            <p style={{ margin: "0 auto", fontSize: "13px", maxWidth: "42ch" }}>
+              Cole o link de qualquer série ou filme do Stremio com Ctrl+V ou busque pelo nome lá
+              em cima.
             </p>
           </div>
         ) : (
-          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-x-5 gap-y-7">
+          <div class={posterGrid}>
             {visibleShows.map((show) => {
               const total = show.episodes.length;
               const pct = total > 0 ? Math.round((show.doneCount / total) * 100) : 0;
@@ -103,14 +285,14 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
               return (
                 <article
                   key={show.imdbId}
-                  class="group flex flex-col cursor-pointer"
+                  class={cardCls}
                   onClick={() =>
                     onOpenDrawer(show.imdbId, undefined, isActive || hasErr ? "console" : "episodes")
                   }
                 >
-                  <div class="relative aspect-[2/3] w-full rounded-xl overflow-hidden bg-zinc-900 ring-1 ring-zinc-800 group-hover:ring-zinc-400 transition-all duration-150 group-hover:-translate-y-0.5 shadow-lg shadow-black/50">
+                  <div class={posterFrame}>
                     <img
-                      class="w-full h-full object-cover"
+                      class={posterImg}
                       src={posterUrl(show.imdbId)}
                       alt={show.title}
                       loading="lazy"
@@ -121,7 +303,7 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
 
                     {isAllDone && (
                       <div
-                        class="absolute top-2 left-2 w-6 h-6 rounded-full bg-zinc-100/95 text-zinc-950 grid place-items-center shadow"
+                        class={cornerCheck}
                         title={`${show.doneCount}/${total} legendas prontas`}
                       >
                         <Icon icon={Check} size={13} strokeWidth={2.8} />
@@ -129,52 +311,47 @@ export const ProjectsView: FC<ProjectsViewProps> = ({ shows, onOpenDrawer }) => 
                     )}
 
                     {isActive && (
-                      <div class="absolute top-2 left-2 inline-flex items-center gap-1 h-6 px-2 rounded-full bg-zinc-950/85 backdrop-blur-sm border border-zinc-700 text-zinc-100 tabular-nums text-[11px] font-medium">
-                        <Icon icon={Loader2} size={11} class="text-zinc-300 animate-spin" />
+                      <div class={cx(cornerPill, numCls)}>
+                        <Icon icon={Loader2} size={11} class={spinCls} />
                         {show.doneCount}/{total}
                       </div>
                     )}
 
                     {!isActive && hasErr && (
-                      <div class="absolute top-2 left-2 inline-flex items-center gap-1 h-6 px-2 rounded-full bg-zinc-950/85 backdrop-blur-sm border border-[#B94A4A]/60 text-[#E08A8A] tabular-nums text-[11px] font-medium">
-                        <Icon icon={AlertCircle} size={11} class="text-[#C86464]" />
+                      <div class={cx(cornerPill, cornerErr, numCls)}>
+                        <Icon icon={AlertCircle} size={11} />
                         {show.errorCount}
                       </div>
                     )}
 
                     {!isActive && !isAllDone && show.doneCount > 0 && (
-                      <div class="absolute top-2 right-2 h-6 px-2 rounded-full bg-zinc-950/80 backdrop-blur-sm text-zinc-200 tabular-nums text-[11px] grid place-items-center">
+                      <div class={cx(cornerRightPill, numCls)}>
                         {show.doneCount}/{total}
                       </div>
                     )}
 
-                    <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-between p-2.5">
-                      <span class="tabular-nums text-[11px] text-zinc-300">
+                    <div class={cx("poster-hover-overlay", hoverOverlay)}>
+                      <span class={numCls} style={{ fontSize: "11px", color: "#d4d4d8" }}>
                         {show.doneCount}/{total} eps
                       </span>
                       <a
                         href={stremioUrl}
                         title="Abrir no Stremio"
                         onClick={(e) => e.stopPropagation()}
-                        class="pointer-events-auto w-8 h-8 rounded-full bg-zinc-100 hover:bg-white text-zinc-950 grid place-items-center shadow-md"
+                        class={playBubble}
                       >
                         <Icon icon={Play} size={13} strokeWidth={2.5} />
                       </a>
                     </div>
 
                     {(isActive || (pct > 0 && pct < 100)) && (
-                      <div class="absolute inset-x-0 bottom-0 h-1 bg-black/70">
-                        <div
-                          class="h-full bg-zinc-200"
-                          style={{ width: `${Math.max(pct, isActive ? 10 : 0)}%` }}
-                        />
+                      <div class={progTrack}>
+                        <div class={progFill} style={{ width: `${Math.max(pct, isActive ? 10 : 0)}%` }} />
                       </div>
                     )}
                   </div>
 
-                  <h3 class="mt-2.5 text-[13px] font-medium text-zinc-300 group-hover:text-white text-center leading-snug line-clamp-2 px-0.5">
-                    {show.title}
-                  </h3>
+                  <h3 class={titleCls}>{show.title}</h3>
                 </article>
               );
             })}

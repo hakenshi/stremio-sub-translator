@@ -1,7 +1,109 @@
 import type { FC } from "hono/jsx/dom";
+import { css, cx } from "hono/jsx/dom/css";
 import { Captions, Copy, ExternalLink, Library, ListVideo, Settings } from "lucide";
+import { numCls } from "../styles";
 import type { JobRecord, TabId } from "../types";
 import { Icon } from "./Icon";
+
+const railCls = css`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  background: var(--bg);
+  border-right: 1px solid rgba(39, 39, 42, 0.8);
+  user-select: none;
+  flex-shrink: 0;
+  @media (max-width: 768px) {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(39, 39, 42, 0.8);
+  }
+`;
+
+const logoBtn = css`
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--ink);
+  color: var(--bg);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  margin-bottom: 14px;
+  transition: background 120ms ease;
+  &:hover {
+    background: #ffffff;
+  }
+  @media (max-width: 768px) {
+    margin-bottom: 0;
+  }
+`;
+
+const navGroup = css`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  @media (max-width: 768px) {
+    flex-direction: row;
+  }
+`;
+
+const navBtn = css`
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--subtle);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+  &:hover {
+    background: var(--elevated);
+    color: var(--ink);
+  }
+`;
+
+const navBtnActive = css`
+  background: var(--hover);
+  color: var(--ink);
+`;
+
+const badgeCls = css`
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+`;
+
+const badgeErr = css`
+  background: var(--err);
+  color: #ffffff;
+`;
+
+const spacerCls = css`
+  flex: 1;
+  @media (max-width: 768px) {
+    display: none;
+  }
+`;
 
 interface SidebarProps {
   activeTab: TabId;
@@ -27,28 +129,21 @@ export const Sidebar: FC<SidebarProps> = ({
   const activeCount = running + queued;
   const stremioInstallUrl = manifestUrl.replace(/^https?:\/\//, "stremio://");
 
-  const railBtn = (tab: TabId) =>
-    `relative w-10 h-10 rounded-lg grid place-items-center transition-colors cursor-pointer ${
-      activeTab === tab
-        ? "bg-zinc-800 text-zinc-50"
-        : "text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900"
-    }`;
-
   return (
-    <aside class="flex md:flex-col items-center justify-between md:justify-start gap-2 md:gap-3 px-3 py-2 md:px-0 md:py-4 bg-[#09090B] border-b md:border-b-0 md:border-r border-zinc-800/80 select-none shrink-0">
+    <aside class={railCls}>
       <button
         type="button"
-        class="w-9 h-9 rounded-lg bg-zinc-100 text-zinc-950 grid place-items-center md:mb-4 cursor-pointer hover:bg-white transition-colors"
+        class={logoBtn}
         title={`Cabine de Legendas (${targetLang})`}
         onClick={() => onSelectTab("shows")}
       >
         <Icon icon={Captions} size={18} strokeWidth={2.2} />
       </button>
 
-      <nav class="flex md:flex-col items-center gap-1.5" aria-label="Navegação principal">
+      <nav class={navGroup} aria-label="Navegação principal">
         <button
           type="button"
-          class={railBtn("shows")}
+          class={cx(navBtn, activeTab === "shows" && navBtnActive)}
           title="Biblioteca"
           onClick={() => onSelectTab("shows")}
         >
@@ -57,26 +152,20 @@ export const Sidebar: FC<SidebarProps> = ({
 
         <button
           type="button"
-          class={railBtn("queue")}
+          class={cx(navBtn, activeTab === "queue" && navBtnActive)}
           title="Fila de tradução"
           onClick={() => onSelectTab("queue")}
         >
           <Icon icon={ListVideo} size={19} />
-          {activeCount > 0 && (
-            <span class="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-zinc-100 text-zinc-950 tabular-nums text-[10px] font-semibold grid place-items-center">
-              {activeCount}
-            </span>
-          )}
+          {activeCount > 0 && <span class={cx(badgeCls, numCls)}>{activeCount}</span>}
           {activeCount === 0 && errored > 0 && (
-            <span class="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#B94A4A] text-white tabular-nums text-[10px] font-semibold grid place-items-center">
-              {errored}
-            </span>
+            <span class={cx(badgeCls, badgeErr, numCls)}>{errored}</span>
           )}
         </button>
 
         <button
           type="button"
-          class={railBtn("settings")}
+          class={cx(navBtn, activeTab === "settings" && navBtnActive)}
           title="Configurações"
           onClick={() => onSelectTab("settings")}
         >
@@ -84,11 +173,11 @@ export const Sidebar: FC<SidebarProps> = ({
         </button>
       </nav>
 
-      <div class="hidden md:block flex-1" />
+      <div class={spacerCls} />
 
-      <div class="flex md:flex-col items-center gap-1.5">
+      <div class={navGroup}>
         <a
-          class="w-10 h-10 rounded-lg grid place-items-center text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900 transition-colors"
+          class={navBtn}
           href={stremioInstallUrl}
           title="Instalar addon no Stremio (1 clique)"
         >
@@ -96,7 +185,7 @@ export const Sidebar: FC<SidebarProps> = ({
         </a>
         <button
           type="button"
-          class="w-10 h-10 rounded-lg grid place-items-center text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900 transition-colors cursor-pointer"
+          class={navBtn}
           onClick={onCopyManifest}
           title="Copiar link do manifest.json"
         >

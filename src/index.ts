@@ -6,14 +6,14 @@ import { SubtitleDB } from "./db";
 import { TranslationManager } from "./queue";
 import { createApiRoutes } from "./routes/api";
 import { createStremioRoutes } from "./routes/stremio";
-import { OpenCodeTranslator } from "./translator";
+import { SubtitleTranslator } from "./translator";
 import { renderDocument } from "./views/Document";
 
 const config = loadConfig();
 const db = new SubtitleDB(config.dbPath);
 hydrateConfig(config, db.getAllSettings());
 
-const translator = new OpenCodeTranslator(config);
+const translator = new SubtitleTranslator(config);
 const manager = new TranslationManager(config, db, translator);
 
 const app = new Hono()
@@ -39,14 +39,18 @@ const app = new Hono()
   .route("/", createStremioRoutes(config, manager))
   .route("/api", createApiRoutes(config, db, manager));
 
-function shutdown() {
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
   console.log("[server] Shutting down...");
+  await Promise.race([manager.close().catch(() => {}), Bun.sleep(3_000)]);
   translator.close();
   db.close();
   process.exit(0);
 }
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+process.on("SIGINT", () => void shutdown());
+process.on("SIGTERM", () => void shutdown());
 
 const server = Bun.serve({
   hostname: config.host,
@@ -58,5 +62,5 @@ const server = Bun.serve({
 console.log(`[server] Listening on http://${server.hostname}:${server.port}`);
 console.log(`[server] Stremio addon: ${config.publicBaseUrl}/manifest.json`);
 console.log(
-  `[server] Model: ${config.opencodeProvider}/${config.opencodeModel} | Target: ${config.targetLang} (${config.stremioLangCode})`
+  `[server] Backend: ${config.backend} (${config.provider}/${config.model}) | Redis: ${config.redisUrl} | Target: ${config.targetLang}`
 );

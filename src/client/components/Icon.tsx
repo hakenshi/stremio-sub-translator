@@ -1,5 +1,11 @@
 import type { FC } from "hono/jsx/dom";
+import { css, cx } from "hono/jsx/dom/css";
 import type { IconNode } from "lucide";
+
+const baseIcon = css`
+  flex-shrink: 0;
+  display: block;
+`;
 
 interface IconProps {
   icon: IconNode;
@@ -23,7 +29,7 @@ export const Icon: FC<IconProps> = ({
     stroke-width={strokeWidth}
     stroke-linecap="round"
     stroke-linejoin="round"
-    class={`shrink-0 ${className}`}
+    class={cx(baseIcon, className)}
     aria-hidden="true"
   >
     {icon.map(([Tag, attrs], idx) => {

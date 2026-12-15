@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FC } from "hono/jsx/dom";
+import { css, cx } from "hono/jsx/dom/css";
 import { ProjectsView } from "./components/ProjectsView";
 import { QueueView } from "./components/QueueView";
 import { QuickBar } from "./components/QuickBar";
@@ -6,7 +7,60 @@ import { SettingsView } from "./components/SettingsView";
 import { ShowView, type EpisodeTab } from "./components/ShowView";
 import { Sidebar } from "./components/Sidebar";
 import { buildShowGroups } from "./groupShows";
+import { globalStyles } from "./styles";
 import type { DrawerTab, QueueFilter, StatusResponse, TabId } from "./types";
+
+const shellCls = css`
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  height: 100vh;
+  overflow: hidden;
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+`;
+
+const mainCol = css`
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+`;
+
+const topHeader = css`
+  padding: 16px 40px;
+  flex-shrink: 0;
+  @media (max-width: 768px) {
+    padding: 14px 20px;
+  }
+`;
+
+const toastCls = css`
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 70;
+  background: var(--elevated);
+  border: 1px solid var(--border-hi);
+  color: var(--ink);
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7);
+  transition: opacity 150ms ease, transform 150ms ease;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(6px);
+`;
+
+const toastShow = css`
+  opacity: 1;
+  transform: translateY(0);
+`;
 
 interface BootData {
   targetLang: string;
@@ -145,8 +199,8 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
   };
 
   return (
-    <>
-      <div class="grid grid-cols-1 md:grid-cols-[68px_minmax(0,1fr)] min-h-screen md:h-screen md:overflow-hidden">
+    <div class={globalStyles}>
+      <div class={shellCls}>
         <Sidebar
           activeTab={activeTab}
           onSelectTab={handleSelectTab}
@@ -157,9 +211,9 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
           onCopyManifest={copyManifest}
         />
 
-        <div class="min-w-0 flex flex-col overflow-hidden">
+        <div class={mainCol}>
           {!(activeTab === "shows" && selectedShow) && (
-            <header class="px-5 md:px-10 py-4 shrink-0">
+            <header class={topHeader}>
               <QuickBar
                 onToast={showToast}
                 onEnqueued={(msg) => {
@@ -221,14 +275,9 @@ export const App: FC<{ boot: BootData }> = ({ boot }) => {
         </div>
       </div>
 
-      <div
-        class={`fixed right-5 bottom-5 z-[70] bg-zinc-900 border border-zinc-700 text-zinc-100 px-4 py-2.5 rounded-xl text-[13px] font-medium shadow-2xl shadow-black/70 transition-all duration-150 pointer-events-none ${
-          toast.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-1.5"
-        }`}
-        role="status"
-      >
+      <div class={cx(toastCls, toast.visible && toastShow)} role="status">
         {toast.msg}
       </div>
-    </>
+    </div>
   );
 };

@@ -1,14 +1,10 @@
+import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
-import {
-  applySettingsPatch,
-  publicConfig,
-  type AppConfig,
-  type SettingsPatch,
-} from "../config";
-import type { SubtitleDB } from "../db";
+import { applySettingsPatch, publicConfig, type AppConfig } from "../config";
+import { settingsPatchSchema, translateShowSchema, type SubtitleDB } from "../db";
 import type { TranslationManager } from "../queue";
 import { getShowMeta, resolveInputToShow, searchCinemeta, summarizeShowMeta } from "../sources";
-import { listAvailableModels } from "../translator";
+import { listOpenCodeModels, listPiAIModels, listPiAIProviders } from "../translator";
 
 export function createApiRoutes(
   config: AppConfig,
@@ -17,25 +13,38 @@ export function createApiRoutes(
 ) {
   return new Hono()
     .get("/health", (c) => c.json({ ok: true, ...publicConfig(config) }))
-    .get("/status", (c) =>
+    .get("/status", async (c) =>
       c.json({
         serverNow: Date.now(),
         config: publicConfig(config),
-        queue: manager.getQueueSummary(),
+        queue: await manager.getQueueSummary(),
         jobs: db.listJobs(150),
         subtitles: db.listSubtitles(300),
       })
     )
     .get("/settings", (c) => c.json(publicConfig(config)))
-    .put("/settings", async (c) => {
-      const patch = await c.req.json<SettingsPatch>();
-      const { concurrencyChanged } = applySettingsPatch(config, patch, (k, v) =>
-        db.setSetting(k, v)
-      );
-      if (concurrencyChanged) manager.pump();
+    .put("/settings", zValidator("json", settingsPatchSchema), (c) => {
+      const patch = c.req.valid("json");
+      const { concurrencyChanged } = applySettingsPatch(config, patch, {
+        set: (k, v) => db.setSetting(k, v),
+        del: (k) => db.deleteSetting(k),
+      });
+      if (concurrencyChanged) manager.setConcurrency(config.seasonConcurrency);
       return c.json({ saved: true, settings: publicConfig(config) });
     })
-    .get("/models", async (c) => c.json({ models: await listAvailableModels() }))
+    .get("/providers", async (c) => {
+      const opencodeModels = await listOpenCodeModels();
+      const piProviders = listPiAIProviders();
+      return c.json({
+        opencodeModels,
+        piProviders,
+      });
+    })
+    .get("/providers/:provider/models", (c) => {
+      const provider = decodeURIComponent(c.req.param("provider"));
+      return c.json({ provider, models: listPiAIModels(provider) });
+    })
+    .get("/models", async (c) => c.json({ models: await listOpenCodeModels() }))
     .get("/resolve", async (c) => {
       const input = (c.req.query("input") || "").trim();
       const hintType = c.req.query("type") || undefined;
@@ -53,28 +62,21 @@ export function createApiRoutes(
       const imdbId = decodeURIComponent(c.req.param("imdbId"));
       return c.json(await getShowMeta(mediaType, imdbId));
     })
-    .post("/translate/show", async (c) => {
-      const body = await c.req.json<{
-        query?: string;
-        imdbId?: string;
-        mediaType?: string;
-        season?: number | "all";
-      }>();
+    .post("/translate/show", zValidator("json", translateShowSchema), async (c) => {
+      const body = c.req.valid("json");
+      let imdbId = body.imdbId;
+      let mediaType = body.mediaType;
 
-      let imdbId = body?.imdbId?.trim();
-      let mediaType = body?.mediaType;
-
-      if (!imdbId && body?.query?.trim()) {
-        const q = body.query.trim();
-        const resolved = await resolveInputToShow(q);
+      if (!imdbId && body.query) {
+        const resolved = await resolveInputToShow(body.query);
         if (resolved) {
           imdbId = resolved.imdbId;
           mediaType = mediaType || resolved.mediaType;
         } else {
-          const [first] = await searchCinemeta(q);
-          if (!first) return c.json({ error: `Nenhum título encontrado para "${q}".` }, 404);
+          const [first] = await searchCinemeta(body.query);
+          if (!first) return c.json({ error: `Nenhum título encontrado para "${body.query}".` }, 404);
           imdbId = first.id;
-          mediaType = mediaType || first.type;
+          mediaType = (mediaType || first.type) as "series" | "movie" | "anime";
         }
       }
 
@@ -86,24 +88,22 @@ export function createApiRoutes(
         const result = await manager.enqueueShow({
           mediaType: mediaType || "series",
           imdbId,
-          season: body?.season ?? "all",
+          season: body.season ?? "all",
         });
         return c.json({ imdbId, mediaType: mediaType || "series", ...result });
       } catch (err) {
         return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
       }
     })
-    .post("/jobs/cancel-all", (c) => c.json(manager.cancelAll()))
-    .post("/jobs/:videoId/cancel", (c) => {
+    .post("/jobs/cancel-all", async (c) => c.json(await manager.cancelAll()))
+    .post("/jobs/:videoId/cancel", async (c) => {
       const videoId = decodeURIComponent(c.req.param("videoId"));
-      return c.json({ videoId, ...manager.cancelJob(videoId) });
+      return c.json({ videoId, ...(await manager.cancelJob(videoId)) });
     })
-    .post("/jobs/:videoId/retry", (c) => {
+    .post("/jobs/:videoId/retry", async (c) => {
       const videoId = decodeURIComponent(c.req.param("videoId"));
-      return c.json({
-        videoId,
-        queued: manager.retryJob(videoId, c.req.query("type") || undefined),
-      });
+      const queued = await manager.retryJob(videoId, c.req.query("type") || undefined);
+      return c.json({ videoId, queued });
     })
     .delete("/jobs", (c) => {
       db.clearInactiveJobs(config.targetLang);

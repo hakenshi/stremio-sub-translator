@@ -1,30 +1,35 @@
 # stremio-sub-translator
 
-A simple, automatic local Stremio subtitle addon that translates original-language subtitles into natural, **integral** Portuguese (or any target language) using **Hono**, **Bun**, **SQLite**, and **`@opencode-ai/sdk`** (defaulting to OpenCode's free `deepseek-v4.1-flash-free` model—no API keys or local GPU required).
+A local Stremio subtitle addon & web dashboard that translates original-language subtitles into natural, **integral** Portuguese (or any target language) using **Bun**, **Hono** (`hono/jsx/dom` + `hono/css`), **Drizzle ORM + `drizzle-zod`** (on `bun:sqlite`), **BullMQ + Redis**, and pluggable LLM backends (**OpenCode** or **Pi AI** across 44+ providers).
 
-Open a show in Stremio, pick the addon's subtitle, and watch. It translates the current episode in one full-context pass, caches it in SQLite, and automatically translates the rest of the season in the background with a shared series glossary.
+Paste a Stremio link or search a show to translate full seasons, or play directly in Stremio. Translated subtitles are cached in SQLite with a shared per-series glossary.
 
-## Features
+## Stack
 
-- **Original-language first:** Detects the work's original language via Cinemeta (e.g., `jpn` for anime, `eng` for US/UK shows) and translates directly from original-language subtitles on OpenSubtitles v3—avoiding double-translation loss.
-- **Underground / Torrent pack fallback:** When OpenSubtitles has no valid subtitle (classic tokusatsu/Super Sentai, obscure shows, OVAs), automatically extracts embedded `.ass`/`.srt` tracks directly from Stremio's local streaming server (`127.0.0.1:11470`) via `ffmpeg`.
-- **Auto-sync & mismatch rejection:** Cross-correlates external subtitles against embedded tracks or video audio to reject mis-uploaded wrong-show subtitles and auto-correct timing offsets.
-- **Integral, natural translation:** Sends the entire episode in one full-context call so dialogue stays natural, complete (zero omitting/summarizing), and consistent across the whole season via a persisted SQLite glossary.
-- **Zero-config Stremio Addon:** Implements the Stremio subtitle addon protocol (`/manifest.json`, `/subtitles/...`, `/srt/...`) with instant SQLite caching and single-flight deduplication.
+- **Runtime:** 100% Bun APIs (`bun:sqlite`, `Bun.serve`, `Bun.spawn`, `Bun.file`) — zero `node:*` imports.
+- **HTTP & UI:** Hono + `hono/jsx/dom` + `hono/jsx/dom/css` (`<style id="hono-css">`), Lucide icons, `date-fns`.
+- **Database & Validation:** Drizzle ORM (`drizzle-orm/bun-sqlite`) + `drizzle-zod` + Zod + `@hono/zod-validator`.
+- **Queue:** BullMQ backed by Redis (`docker-compose.yml` includes `redis:7-alpine`).
+- **Translation Backends:**
+  - **OpenCode (`@opencode-ai/sdk`):** Uses your local OpenCode CLI & free/configured models.
+  - **Pi AI (`@earendil-works/pi-ai`):** Unified SDK supporting OpenAI, Anthropic, Google, OpenRouter, DeepSeek, Groq, Ollama/LM Studio (`openai-compatible` custom `baseUrl`), and 40+ other providers. API keys are configured in the Settings UI and stored locally in SQLite.
+  - **Reasoning & Temperature:** Configurable reasoning effort (`off`, `minimal`, `low`, `medium`, `high`) and optional temperature.
+  - **Untranslated-line guard:** Automatically detects batches where the model echoed original CJK/source lines untranslated and retries them in recovery passes.
 
 ## Quick Start
 
-### Option 1: Docker Compose
+### Option 1: Docker Compose (App + Redis)
 
 ```bash
 docker compose up -d --build
 ```
 
-### Option 2: Run locally with Bun (no Docker needed)
+### Option 2: Run locally with Bun + Redis in Docker
 
-Requires [Bun](https://bun.sh), [OpenCode CLI](https://opencode.ai), and `ffmpeg` (optional, for embedded MKV extraction & audio sync).
+Requires [Bun](https://bun.sh), Docker (for Redis), and `ffmpeg` (optional, for embedded MKV extraction via Torrentio/Stremio).
 
 ```bash
+docker compose up -d redis
 bun install
 bun run start
 ```
@@ -37,40 +42,34 @@ bun run start
    http://localhost:3333/manifest.json
    ```
 3. Click **Install**.
-4. *(Optional)* In **Settings → Player → Subtitles**, set your preferred language to **Portuguese (Brazil)** so Stremio selects it automatically.
+4. *(Optional)* In **Settings → Player → Subtitles**, set your preferred language to **Portuguese (Brazil)**.
 
 ## Configuration
 
-Copy `.env.example` to `.env` (or pass env vars to Docker Compose):
+Most settings (backend, provider, model, API key, base URL, reasoning effort, temperature, concurrency, batch size, target language) are editable directly in the **Settings** tab at `http://localhost:3333` and persisted in SQLite without restarting.
+
+Environment variables (see `.env.example`) provide startup defaults:
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `PORT` | `3333` | HTTP port |
-| `TARGET_LANG` | `pt-BR` | Target translation language (e.g. `pt-BR`, `es`, `fr`) |
-| `STREMIO_LANG_CODE` | `pob` | 3-letter language code shown in Stremio (`pob`, `por`, `spa`, etc.) |
-| `STRIP_HONORIFICS` | `true` | Adapt Japanese honorifics (`-san`, `-chan`, `-kun`, etc.) naturally instead of keeping suffixes |
-| `OPENCODE_MODEL` | `opencode/deepseek-v4.1-flash-free` | OpenCode `provider/model` used for translation |
-| `OPENCODE_SERVER_URL` | *(auto)* | Optional existing OpenCode server URL (otherwise spawned automatically) |
-| `STREMIO_SERVER_URL` | `http://127.0.0.1:11470` | Local Stremio streaming server URL |
+| `REDIS_URL` | `redis://127.0.0.1:6379` | Redis connection URL for BullMQ |
+| `LLM_BACKEND` | `opencode` | Default backend (`opencode` or `piai`) |
+| `OPENCODE_MODEL` | `opencode/deepseek-v4.1-flash-free` | Default OpenCode `provider/model` |
+| `TARGET_LANG` | `pt-BR` | Target translation language |
+| `STREMIO_LANG_CODE` | `pob` | 3-letter language code exposed to Stremio |
+| `SEASON_CONCURRENCY` | `4` | Parallel BullMQ episode workers |
+| `MAX_CUES_PER_CALL` | `160` | Subtitle cues per LLM request |
+| `STREMIO_SERVER_URL` | `http://127.0.0.1:11470` | Local Stremio streaming server (Torrentio MKV fallback) |
 | `DB_PATH` | `./data/subtitles.db` | SQLite database file path |
-| `PREFETCH_SEASON` | `true` | Automatically translate remaining episodes of the season in background |
-| `SEASON_CONCURRENCY` | `2` | Number of background season episodes translated in parallel |
 
-## REST API & Live Dashboard
+## Key Endpoints
 
-- `GET /` — Live HTML dashboard (real-time queue, running timers, average duration, Cinemeta search, 1-click season trigger, and cached SQLite library)
-- `GET /manifest.json` — Stremio addon manifest
-- `GET /subtitles/:type/:id/:extra?` — Stremio subtitle endpoint
-- `GET /srt/:videoId.srt` — Streams cached or on-demand translated UTF-8 `.srt`
-- `GET /api/health` — Health check & active config
-- `GET /api/status` — Queue summary, job statuses with `started_at`/`duration_ms`, and cached subtitles
-- `GET /api/search?q=<title>` — Search Cinemeta for IMDb IDs
-- `GET /api/meta/:type/:imdbId` — Get show metadata and validated list of available seasons/episodes
-- `POST /api/translate/show` — Translate an entire series/movie or validated season with 1 call (`{ "query": "Moral Orel" }` or `{ "imdbId": "tt0476922", "season": "all" }`)
-- `POST /api/translate/episode` — Manually trigger `{ "videoId": "tt2321542:1:1", "mediaType": "series" }`
-- `POST /api/translate/season` — Manually enqueue a validated season `{ "imdbId": "tt2321542", "season": 1 }`
-- `POST /api/jobs/:videoId/cancel` — Cancel a queued or actively running translation (interrupting OpenCode immediately)
-- `POST /api/jobs/cancel-all` — Cancel all queued and running translations
-- `POST /api/jobs/:videoId/retry` — Retry a failed or cancelled episode
-- `DELETE /api/jobs` — Clear finished/errored/cancelled job history
+- `GET /` — Dashboard (Library poster grid, Cinema Show view with Cinemeta metadata & `.srt` preview, live Queue/Console, Settings)
+- `GET /manifest.json`, `GET /subtitles/:type/:id/:extra?`, `GET /srt/:videoId.srt` — Stremio subtitle addon protocol
+- `GET /api/health`, `GET /api/status` — Health, active config, Drizzle DB state, and BullMQ queue counts
+- `GET /api/providers`, `GET /api/providers/:provider/models` — Available OpenCode models and Pi AI providers/models
+- `GET /api/settings`, `PUT /api/settings` — Read/update persisted settings (Zod-validated, API keys masked on read)
+- `POST /api/translate/show`, `POST /api/translate/season`, `POST /api/translate/episode` — Enqueue translations in BullMQ
+- `POST /api/jobs/:videoId/cancel`, `POST /api/jobs/cancel-all`, `POST /api/jobs/:videoId/retry`, `DELETE /api/jobs` — Queue management
 - `DELETE /api/subtitles/:videoId` — Remove a cached subtitle to re-translate
