@@ -208,8 +208,12 @@ export class OpenCodeBackend implements LLMBackend {
 
   private async promptV2(srv: ManagedServer, req: LLMRequest): Promise<PromptResult> {
     const headers = authHeaders(srv.password);
-    const noTimeoutFetch = (url: string, init: RequestInit) =>
-      fetch(url, { ...init, signal: req.signal, timeout: false } as RequestInit);
+    const noTimeoutFetch = (url: string, init: RequestInit) => {
+      const request = new Request(url, { ...init, signal: req.signal });
+      // @ts-ignore Bun-specific disable idle timeout for long completions
+      request.timeout = false;
+      return fetch(request);
+    };
 
     const createRes = await noTimeoutFetch(`${srv.url}/api/session`, {
       method: "POST",
@@ -229,20 +233,35 @@ export class OpenCodeBackend implements LLMBackend {
     req.signal?.addEventListener("abort", onAbort, { once: true });
 
     try {
-      const promptBody: Record<string, unknown> = {
-        content: [{ type: "text", text: req.userText }],
-        instructions: req.instructions,
-        model: `${this.config.provider}/${this.config.model}`,
-        tools: [],
+      // Explicitly select configured model (and optional reasoning variant) on session
+      const modelPayload: Record<string, unknown> = {
+        model: {
+          providerID: this.config.provider,
+          id: this.config.model,
+        },
       };
       if (this.config.reasoning !== "off") {
-        promptBody.variant = this.config.reasoning;
+        modelPayload.variant = this.config.reasoning;
+      }
+      const modelRes = await noTimeoutFetch(`${srv.url}/api/session/${sessionId}/model`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(modelPayload),
+      }).catch(() => null);
+      if (modelRes && !modelRes.ok && modelPayload.variant) {
+        // Retry without variant if the OpenCode model/server rejects variant
+        await noTimeoutFetch(`${srv.url}/api/session/${sessionId}/model`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ model: modelPayload.model }),
+        }).catch(() => {});
       }
 
+      const fullPrompt = `${req.instructions}\n\n${req.userText}`;
       const promptRes = await noTimeoutFetch(`${srv.url}/api/session/${sessionId}/prompt`, {
         method: "POST",
         headers,
-        body: JSON.stringify(promptBody),
+        body: JSON.stringify({ text: fullPrompt }),
       });
       if (!promptRes.ok) {
         throw new Error(`OpenCode v2 prompt failed (${promptRes.status}): ${await promptRes.text()}`);

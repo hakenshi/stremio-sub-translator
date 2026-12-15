@@ -192,6 +192,7 @@ export async function resolveBestSource(opts: {
       })
       .slice(0, 4);
 
+    let stremioOffline = false;
     if (viable.length > 0) {
       log(`Fallback Torrentio: testando até ${viable.length} torrents mais semeados via Stremio local...`);
       for (const cand of viable) {
@@ -199,6 +200,7 @@ export async function resolveBestSource(opts: {
         const sizeStr = cand.sizeMB ? `${Math.round(cand.sizeMB)} MB` : "?";
         log(`Abrindo torrent (${cand.seeds} seeds, ${sizeStr}): ${cand.filename}`);
         if (!(await ensureTorrentInStremio(opts.stremioServerUrl, cand))) {
+          stremioOffline = true;
           log(`Servidor local do Stremio indisponível em ${opts.stremioServerUrl}`);
           break;
         }
@@ -221,6 +223,12 @@ export async function resolveBestSource(opts: {
         }
         log(`Sem legenda de texto embutida em ${cand.filename} — tentando próximo...`);
       }
+    }
+
+    if (stremioOffline) {
+      throw new Error(
+        `OpenSubtitles sem legenda válida para ${opts.videoId} e o Stremio não está aberto (${opts.stremioServerUrl}) para extrair a legenda embutida do Torrentio.`
+      );
     }
   }
 
