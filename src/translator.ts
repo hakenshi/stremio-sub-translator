@@ -58,6 +58,28 @@ function authHeaders(password: string | null): Record<string, string> {
   return h;
 }
 
+function formatOpenCodeError(err: unknown): string {
+  if (typeof err === "string") return err;
+  if (err && typeof err === "object") {
+    const e = err as {
+      type?: string;
+      name?: string;
+      message?: string;
+      status?: number;
+      retryAfterMs?: number;
+      data?: { message?: string };
+    };
+    const msg = e.message || e.data?.message || JSON.stringify(err);
+    const parts = [e.status ? `HTTP ${e.status}` : null, e.type || e.name || null].filter(Boolean);
+    const retry =
+      typeof e.retryAfterMs === "number" && e.retryAfterMs > 0
+        ? ` (tente novamente em ~${Math.ceil(e.retryAfterMs / 60_000)} min)`
+        : "";
+    return `${parts.length ? `[${parts.join(" · ")}] ` : ""}${msg}${retry}`;
+  }
+  return String(err);
+}
+
 async function detectApiMode(baseUrl: string, password: string | null): Promise<"v2" | "v1"> {
   try {
     const res = await fetch(`${baseUrl}/api/session`, {
@@ -309,8 +331,16 @@ CORE RULES:
         `${srv.url}/api/experimental/session/${sessionId}/wait`,
         { method: "POST", headers }
       );
+      const waitText = await waitRes.text();
       if (!waitRes.ok) {
-        throw new Error(`OpenCode v2 wait failed (${waitRes.status}): ${await waitRes.text()}`);
+        throw new Error(`OpenCode v2 wait failed (${waitRes.status}): ${waitText}`);
+      }
+      let waitErr: unknown = null;
+      try {
+        const waitJson = JSON.parse(waitText) as { error?: unknown; data?: { error?: unknown } };
+        waitErr = waitJson?.error ?? waitJson?.data?.error ?? null;
+      } catch {
+        // non-JSON wait response is fine
       }
 
       const msgRes = await noTimeoutFetch(`${srv.url}/api/session/${sessionId}/message`, {
@@ -321,16 +351,18 @@ CORE RULES:
         throw new Error(`OpenCode v2 message.list failed (${msgRes.status}): ${await msgRes.text()}`);
       }
       const msgJson = (await msgRes.json()) as {
+        error?: unknown;
         data?: Array<{
           type?: string;
           finish?: string;
+          error?: unknown;
           tokens?: {
             input?: number;
             output?: number;
             reasoning?: number;
             cache?: { read?: number; write?: number };
           };
-          content?: Array<{ type?: string; text?: string }>;
+          content?: Array<{ type?: string; text?: string; error?: unknown }>;
         }>;
       };
       const assistantMsg = (msgJson.data ?? []).find((m) => m.type === "assistant");
@@ -347,7 +379,17 @@ CORE RULES:
       const reasoningText = reasoningRaw ? reasoningRaw.slice(0, 12_000) : undefined;
 
       if (!text) {
-        throw new Error(`OpenCode v2 returned empty assistant text.`);
+        const errObj =
+          assistantMsg?.error ??
+          msgJson.error ??
+          waitErr ??
+          (msgJson.data ?? []).find((m) => m.error)?.error;
+        if (errObj) {
+          throw new Error(formatOpenCodeError(errObj));
+        }
+        throw new Error(
+          `OpenCode v2 retornou resposta vazia (finish=${assistantMsg?.finish ?? "none"}).`
+        );
       }
       const rawTok = assistantMsg?.tokens ?? {};
       const tokens: TokenUsage = {
