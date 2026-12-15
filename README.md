@@ -56,13 +56,15 @@ Copy `.env.example` to `.env` (or pass env vars to Docker Compose):
 | `PREFETCH_SEASON` | `true` | Automatically translate remaining episodes of the season in background |
 | `SEASON_CONCURRENCY` | `2` | Number of background season episodes translated in parallel |
 
-## REST API
+## REST API & Live Dashboard
 
+- `GET /` — Live HTML dashboard (real-time queue, running timers, average duration, Cinemeta search, 1-click season trigger, and cached SQLite library)
 - `GET /manifest.json` — Stremio addon manifest
 - `GET /subtitles/:type/:id/:extra?` — Stremio subtitle endpoint
 - `GET /srt/:videoId.srt` — Streams cached or on-demand translated UTF-8 `.srt`
 - `GET /api/health` — Health check & active config
-- `GET /api/status` — Queue summary, job statuses, and cached subtitles
+- `GET /api/status` — Queue summary, job statuses with `started_at`/`duration_ms`, and cached subtitles
+- `GET /api/search?q=<title>` — Search Cinemeta for IMDb IDs
 - `POST /api/translate/episode` — Manually trigger `{ "videoId": "tt2321542:1:1", "mediaType": "series" }`
 - `POST /api/translate/season` — Manually enqueue an entire season `{ "imdbId": "tt2321542", "season": 1 }`
 - `DELETE /api/subtitles/:videoId` — Remove a cached subtitle to re-translate

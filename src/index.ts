@@ -4,6 +4,7 @@ import { loadConfig } from "./config";
 import { SubtitleDB } from "./db";
 import { TranslationManager } from "./queue";
 import { OpenCodeTranslator } from "./translator";
+import { renderDashboard } from "./ui";
 
 const config = loadConfig();
 const db = new SubtitleDB(config.dbPath);
@@ -32,7 +33,7 @@ app.use(
   })
 );
 
-app.get("/", (c) => c.json(manifest));
+app.get("/", (c) => c.html(renderDashboard(config)));
 app.get("/manifest.json", (c) => c.json(manifest));
 
 function parseExtraParams(extraRaw?: string): Record<string, string> {
@@ -138,11 +139,39 @@ app.get("/api/health", (c) =>
 
 app.get("/api/status", (c) =>
   c.json({
+    serverNow: Date.now(),
     queue: manager.getQueueSummary(),
-    jobs: db.listJobs(50),
-    subtitles: db.listSubtitles(100),
+    jobs: db.listJobs(80),
+    subtitles: db.listSubtitles(200),
   })
 );
+
+app.get("/api/search", async (c) => {
+  const q = (c.req.query("q") || "").trim();
+  if (!q) return c.json({ matches: [] });
+  const matches: Array<{ id: string; type: string; name: string; year?: string }> = [];
+  for (const mt of ["series", "movie"]) {
+    try {
+      const res = await fetch(
+        `https://v3-cinemeta.strem.io/catalog/${mt}/top/search=${encodeURIComponent(q)}.json`,
+        { signal: AbortSignal.timeout(8_000) }
+      );
+      if (!res.ok) continue;
+      const data = (await res.json()) as { metas?: Array<Record<string, any>> };
+      for (const m of (data.metas ?? []).slice(0, 5)) {
+        matches.push({
+          id: String(m.id),
+          type: mt,
+          name: String(m.name),
+          year: m.releaseInfo ? String(m.releaseInfo) : undefined,
+        });
+      }
+    } catch {
+      // ignore catalog errors
+    }
+  }
+  return c.json({ matches });
+});
 
 app.post("/api/translate/episode", async (c) => {
   const body = await c.req.json<{
@@ -169,6 +198,7 @@ app.post("/api/translate/episode", async (c) => {
       sourceKind: rec.source_kind,
       syncOffset: rec.sync_offset,
       cueCount: rec.cue_count,
+      durationMs: rec.duration_ms,
       targetLang: rec.target_lang,
     });
   } catch (err) {

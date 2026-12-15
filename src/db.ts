@@ -14,6 +14,7 @@ export interface SubtitleRecord {
   source_kind: string;
   sync_offset: number;
   cue_count: number;
+  duration_ms: number | null;
   srt_content: string;
   created_at: string;
   updated_at: string;
@@ -22,7 +23,11 @@ export interface SubtitleRecord {
 export interface JobRecord {
   video_id: string;
   target_lang: string;
+  show_title: string;
   status: "queued" | "running" | "done" | "error";
+  started_at: number | null;
+  finished_at: number | null;
+  duration_ms: number | null;
   error: string | null;
   updated_at: string;
 }
@@ -52,6 +57,7 @@ export class SubtitleDB {
         source_kind TEXT NOT NULL,
         sync_offset REAL NOT NULL DEFAULT 0,
         cue_count INTEGER NOT NULL DEFAULT 0,
+        duration_ms INTEGER,
         srt_content TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -71,12 +77,32 @@ export class SubtitleDB {
       CREATE TABLE IF NOT EXISTS jobs (
         video_id TEXT NOT NULL,
         target_lang TEXT NOT NULL,
+        show_title TEXT NOT NULL DEFAULT '',
         status TEXT NOT NULL,
+        started_at INTEGER,
+        finished_at INTEGER,
+        duration_ms INTEGER,
         error TEXT,
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         PRIMARY KEY (video_id, target_lang)
       );
     `);
+
+    // Safe additive migrations for existing DB files
+    const migrations = [
+      "ALTER TABLE subtitles ADD COLUMN duration_ms INTEGER",
+      "ALTER TABLE jobs ADD COLUMN show_title TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE jobs ADD COLUMN started_at INTEGER",
+      "ALTER TABLE jobs ADD COLUMN finished_at INTEGER",
+      "ALTER TABLE jobs ADD COLUMN duration_ms INTEGER",
+    ];
+    for (const sql of migrations) {
+      try {
+        this.db.exec(sql);
+      } catch {
+        // column already exists
+      }
+    }
   }
 
   getSubtitle(videoId: string, targetLang: string): SubtitleRecord | null {
@@ -89,11 +115,11 @@ export class SubtitleDB {
     );
   }
 
-  listSubtitles(limit = 100): Array<Omit<SubtitleRecord, "srt_content">> {
+  listSubtitles(limit = 200): Array<Omit<SubtitleRecord, "srt_content">> {
     return this.db
       .query<Omit<SubtitleRecord, "srt_content">, [number]>(
         `SELECT video_id, target_lang, media_type, imdb_id, season, episode,
-                show_title, source_lang, source_kind, sync_offset, cue_count,
+                show_title, source_lang, source_kind, sync_offset, cue_count, duration_ms,
                 created_at, updated_at
          FROM subtitles ORDER BY updated_at DESC LIMIT ?`
       )
@@ -105,14 +131,15 @@ export class SubtitleDB {
       .query(
         `INSERT INTO subtitles (
           video_id, target_lang, media_type, imdb_id, season, episode,
-          show_title, source_lang, source_kind, sync_offset, cue_count, srt_content, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+          show_title, source_lang, source_kind, sync_offset, cue_count, duration_ms, srt_content, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
         ON CONFLICT(video_id, target_lang) DO UPDATE SET
           show_title = excluded.show_title,
           source_lang = excluded.source_lang,
           source_kind = excluded.source_kind,
           sync_offset = excluded.sync_offset,
           cue_count = excluded.cue_count,
+          duration_ms = excluded.duration_ms,
           srt_content = excluded.srt_content,
           updated_at = datetime('now')`
       )
@@ -128,6 +155,7 @@ export class SubtitleDB {
         rec.source_kind,
         rec.sync_offset,
         rec.cue_count,
+        rec.duration_ms ?? null,
         rec.srt_content
       );
   }
@@ -163,24 +191,47 @@ export class SubtitleDB {
     videoId: string,
     targetLang: string,
     status: JobRecord["status"],
-    error: string | null = null
+    opts: {
+      showTitle?: string;
+      startedAt?: number | null;
+      finishedAt?: number | null;
+      durationMs?: number | null;
+      error?: string | null;
+    } = {}
   ) {
     this.db
       .query(
-        `INSERT INTO jobs (video_id, target_lang, status, error, updated_at)
-         VALUES (?, ?, ?, ?, datetime('now'))
+        `INSERT INTO jobs (video_id, target_lang, show_title, status, started_at, finished_at, duration_ms, error, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
          ON CONFLICT(video_id, target_lang) DO UPDATE SET
+           show_title = CASE WHEN excluded.show_title != '' THEN excluded.show_title ELSE jobs.show_title END,
            status = excluded.status,
+           started_at = COALESCE(excluded.started_at, jobs.started_at),
+           finished_at = excluded.finished_at,
+           duration_ms = excluded.duration_ms,
            error = excluded.error,
            updated_at = datetime('now')`
       )
-      .run(videoId, targetLang, status, error);
+      .run(
+        videoId,
+        targetLang,
+        opts.showTitle ?? "",
+        status,
+        opts.startedAt ?? null,
+        opts.finishedAt ?? null,
+        opts.durationMs ?? null,
+        opts.error ?? null
+      );
   }
 
-  listJobs(limit = 50): JobRecord[] {
+  listJobs(limit = 80): JobRecord[] {
     return this.db
       .query<JobRecord, [number]>(
-        "SELECT * FROM jobs ORDER BY updated_at DESC LIMIT ?"
+        `SELECT * FROM jobs
+         ORDER BY
+           CASE status WHEN 'running' THEN 0 WHEN 'queued' THEN 1 WHEN 'error' THEN 2 ELSE 3 END,
+           updated_at DESC
+         LIMIT ?`
       )
       .all(limit);
   }

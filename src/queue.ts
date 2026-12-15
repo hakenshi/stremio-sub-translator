@@ -70,7 +70,12 @@ export class TranslationManager {
   }): Promise<SubtitleRecord> {
     const t0 = Date.now();
     const { imdbId, season, episode } = parseVideoId(opts.videoId);
-    this.db.setJobStatus(opts.videoId, this.config.targetLang, "running", null);
+    this.db.setJobStatus(opts.videoId, this.config.targetLang, "running", {
+      startedAt: t0,
+      finishedAt: null,
+      durationMs: null,
+      error: null,
+    });
     console.log(`[queue] Starting translation for ${opts.videoId} -> ${this.config.targetLang}`);
 
     try {
@@ -80,6 +85,14 @@ export class TranslationManager {
         filenameHint: opts.filenameHint,
         stremioServerUrl: this.config.stremioServerUrl,
         skipLocalSyncCheck: opts.skipLocalSyncCheck,
+      });
+
+      this.db.setJobStatus(opts.videoId, this.config.targetLang, "running", {
+        showTitle: source.showTitle,
+        startedAt: t0,
+        finishedAt: null,
+        durationMs: null,
+        error: null,
       });
 
       const existingGlossary = this.db.getGlossary(imdbId, this.config.targetLang);
@@ -95,6 +108,8 @@ export class TranslationManager {
         this.db.saveGlossary(imdbId, this.config.targetLang, translated.glossary);
       }
 
+      const finishedAt = Date.now();
+      const durationMs = finishedAt - t0;
       const srtContent = formatSrt(source.cues, translated.translations);
       this.db.saveSubtitle({
         video_id: opts.videoId,
@@ -108,11 +123,18 @@ export class TranslationManager {
         source_kind: source.sourceKind,
         sync_offset: source.syncOffset,
         cue_count: source.cues.length,
+        duration_ms: durationMs,
         srt_content: srtContent,
       });
-      this.db.setJobStatus(opts.videoId, this.config.targetLang, "done", null);
+      this.db.setJobStatus(opts.videoId, this.config.targetLang, "done", {
+        showTitle: source.showTitle,
+        startedAt: t0,
+        finishedAt,
+        durationMs,
+        error: null,
+      });
 
-      const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+      const elapsed = (durationMs / 1000).toFixed(1);
       console.log(
         `[queue] Done ${opts.videoId} (${source.showTitle}) [${source.sourceLang}/${source.sourceKind}, ${source.cues.length} cues, offset=${source.syncOffset}s] in ${elapsed}s`
       );
@@ -125,9 +147,16 @@ export class TranslationManager {
       if (!saved) throw new Error("Saved subtitle record not found.");
       return saved;
     } catch (err) {
+      const finishedAt = Date.now();
+      const durationMs = finishedAt - t0;
       const msg = err instanceof Error ? err.message : String(err);
-      this.db.setJobStatus(opts.videoId, this.config.targetLang, "error", msg);
-      console.error(`[queue] Error translating ${opts.videoId}: ${msg}`);
+      this.db.setJobStatus(opts.videoId, this.config.targetLang, "error", {
+        startedAt: t0,
+        finishedAt,
+        durationMs,
+        error: msg,
+      });
+      console.error(`[queue] Error translating ${opts.videoId} (${(durationMs / 1000).toFixed(1)}s): ${msg}`);
       throw err;
     }
   }
@@ -156,7 +185,13 @@ export class TranslationManager {
         continue;
       }
       this.bgQueuedKeys.add(k);
-      this.db.setJobStatus(vid, this.config.targetLang, "queued", null);
+      this.db.setJobStatus(vid, this.config.targetLang, "queued", {
+        showTitle: meta.name,
+        startedAt: null,
+        finishedAt: null,
+        durationMs: null,
+        error: null,
+      });
       this.bgQueue.push({
         mediaType,
         videoId: vid,
