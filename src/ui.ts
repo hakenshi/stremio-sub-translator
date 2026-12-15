@@ -628,6 +628,13 @@ export function renderDashboard(config: AppConfig): string {
       text-align: right;
     }
     .mono-time.live { color: var(--gold); font-weight: 600; }
+    .tok-badge {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .tok-badge span { color: var(--subtle); }
 
     .row-actions { display: flex; align-items: center; gap: 6px; }
 
@@ -1069,6 +1076,23 @@ export function renderDashboard(config: AppConfig): string {
       return m + 'm ' + String(s).padStart(2, '0') + 's';
     }
 
+    function fmtTok(n) {
+      n = Number(n || 0);
+      if (n >= 1000000) return (n / 1000000).toFixed(2) + 'M';
+      if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+      return String(n);
+    }
+
+    function fmtTokenLine(obj) {
+      const inp = Number(obj?.input_tokens || 0);
+      const out = Number(obj?.output_tokens || 0);
+      const rea = Number(obj?.reasoning_tokens || 0);
+      if (!inp && !out && !rea) return '';
+      return '<span class="tok-badge"><span>in</span> ' + fmtTok(inp) +
+        ' · <span>out</span> ' + fmtTok(out) +
+        (rea ? ' · <span>think</span> ' + fmtTok(rea) : '') + '</span>';
+    }
+
     function fmtTs(ts) {
       if (!ts) return '';
       return new Date(ts).toLocaleTimeString('pt-BR', { hour12: false });
@@ -1478,6 +1502,7 @@ export function renderDashboard(config: AppConfig): string {
           const logs = parseLogs(j.logs);
           const lastLog = logs.length ? logs[logs.length - 1].msg : 'Preparando...';
           const isOpen = openLogIds.has(j.video_id);
+          const tokHtml = fmtTokenLine(j);
           return '<div class="active-card">' +
             '<div class="ac-top">' +
               '<span class="ac-ep">' + esc(parseEpCode(j.video_id)) + '</span>' +
@@ -1485,6 +1510,7 @@ export function renderDashboard(config: AppConfig): string {
             '</div>' +
             '<div class="ac-title">' + esc(j.show_title || j.video_id) + '</div>' +
             '<div class="ac-log" title="' + esc(lastLog) + '">' + esc(lastLog) + '</div>' +
+            (tokHtml ? '<div style="margin:-4px 0 9px;">' + tokHtml + '</div>' : '') +
             '<div class="ac-actions">' +
               '<button class="btn btn-xs' + (isOpen ? ' open' : '') + '" onclick="toggleLog(\\'' + esc(j.video_id) + '\\')">Logs (' + logs.length + ')</button>' +
               '<button class="btn btn-danger" onclick="cancelJob(\\'' + esc(j.video_id) + '\\')">Cancelar</button>' +
@@ -1531,11 +1557,12 @@ export function renderDashboard(config: AppConfig): string {
             '</div>'
           : '';
 
+        const tokHtml = fmtTokenLine(j);
         return '<div class="job-item">' +
           '<div class="job-row">' +
             '<span class="ep-code' + (isRunning ? ' gold' : '') + '">' + esc(parseEpCode(j.video_id)) + '</span>' +
             '<div class="job-main">' +
-              '<div class="job-name">' + esc(j.show_title || j.video_id) + '</div>' +
+              '<div class="job-name">' + esc(j.show_title || j.video_id) + (tokHtml ? ' &nbsp;' + tokHtml : '') + '</div>' +
               (isError && j.error
                 ? '<div class="job-err">' + esc(j.error) + '</div>'
                 : (lastLog ? '<div class="job-lastlog">' + esc(lastLog) + '</div>' : '')) +
@@ -1607,9 +1634,10 @@ export function renderDashboard(config: AppConfig): string {
                 const epStremioUrl = mt === 'movie'
                   ? 'stremio:///detail/movie/' + encodeURIComponent(s.imdb_id)
                   : 'stremio:///detail/series/' + encodeURIComponent(s.imdb_id) + '/' + encodeURIComponent(s.video_id);
+                const tokHtml = fmtTokenLine(s);
                 return '<div class="ep-row">' +
                   '<span class="ep-code gold">' + esc(ep) + '</span>' +
-                  '<span class="ep-meta">' + esc(src) + ' · ' + esc(s.cue_count) + ' falas' + esc(sync) + '</span>' +
+                  '<span class="ep-meta">' + esc(src) + ' · ' + esc(s.cue_count) + ' falas' + esc(sync) + (tokHtml ? ' · ' + tokHtml : '') + '</span>' +
                   '<span class="mono-time">' + fmtHuman(s.duration_ms) + '</span>' +
                   '<div class="ep-links">' +
                     '<a style="color:var(--gold);font-weight:600;" href="' + epStremioUrl + '">Assistir</a>' +

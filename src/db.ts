@@ -15,6 +15,9 @@ export interface SubtitleRecord {
   sync_offset: number;
   cue_count: number;
   duration_ms: number | null;
+  input_tokens: number;
+  output_tokens: number;
+  reasoning_tokens: number;
   srt_content: string;
   created_at: string;
   updated_at: string;
@@ -33,6 +36,9 @@ export interface JobRecord {
   started_at: number | null;
   finished_at: number | null;
   duration_ms: number | null;
+  input_tokens: number;
+  output_tokens: number;
+  reasoning_tokens: number;
   error: string | null;
   logs: string;
   updated_at: string;
@@ -64,6 +70,9 @@ export class SubtitleDB {
         sync_offset REAL NOT NULL DEFAULT 0,
         cue_count INTEGER NOT NULL DEFAULT 0,
         duration_ms INTEGER,
+        input_tokens INTEGER NOT NULL DEFAULT 0,
+        output_tokens INTEGER NOT NULL DEFAULT 0,
+        reasoning_tokens INTEGER NOT NULL DEFAULT 0,
         srt_content TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -88,6 +97,9 @@ export class SubtitleDB {
         started_at INTEGER,
         finished_at INTEGER,
         duration_ms INTEGER,
+        input_tokens INTEGER NOT NULL DEFAULT 0,
+        output_tokens INTEGER NOT NULL DEFAULT 0,
+        reasoning_tokens INTEGER NOT NULL DEFAULT 0,
         error TEXT,
         logs TEXT NOT NULL DEFAULT '[]',
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -104,10 +116,16 @@ export class SubtitleDB {
     // Safe additive migrations for existing DB files
     const migrations = [
       "ALTER TABLE subtitles ADD COLUMN duration_ms INTEGER",
+      "ALTER TABLE subtitles ADD COLUMN input_tokens INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE subtitles ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE subtitles ADD COLUMN reasoning_tokens INTEGER NOT NULL DEFAULT 0",
       "ALTER TABLE jobs ADD COLUMN show_title TEXT NOT NULL DEFAULT ''",
       "ALTER TABLE jobs ADD COLUMN started_at INTEGER",
       "ALTER TABLE jobs ADD COLUMN finished_at INTEGER",
       "ALTER TABLE jobs ADD COLUMN duration_ms INTEGER",
+      "ALTER TABLE jobs ADD COLUMN input_tokens INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE jobs ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE jobs ADD COLUMN reasoning_tokens INTEGER NOT NULL DEFAULT 0",
       "ALTER TABLE jobs ADD COLUMN logs TEXT NOT NULL DEFAULT '[]'",
     ];
     for (const sql of migrations) {
@@ -143,6 +161,7 @@ export class SubtitleDB {
       .query<Omit<SubtitleRecord, "srt_content">, [number]>(
         `SELECT video_id, target_lang, media_type, imdb_id, season, episode,
                 show_title, source_lang, source_kind, sync_offset, cue_count, duration_ms,
+                input_tokens, output_tokens, reasoning_tokens,
                 created_at, updated_at
          FROM subtitles ORDER BY updated_at DESC LIMIT ?`
       )
@@ -154,8 +173,9 @@ export class SubtitleDB {
       .query(
         `INSERT INTO subtitles (
           video_id, target_lang, media_type, imdb_id, season, episode,
-          show_title, source_lang, source_kind, sync_offset, cue_count, duration_ms, srt_content, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+          show_title, source_lang, source_kind, sync_offset, cue_count, duration_ms,
+          input_tokens, output_tokens, reasoning_tokens, srt_content, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
         ON CONFLICT(video_id, target_lang) DO UPDATE SET
           show_title = excluded.show_title,
           source_lang = excluded.source_lang,
@@ -163,6 +183,9 @@ export class SubtitleDB {
           sync_offset = excluded.sync_offset,
           cue_count = excluded.cue_count,
           duration_ms = excluded.duration_ms,
+          input_tokens = excluded.input_tokens,
+          output_tokens = excluded.output_tokens,
+          reasoning_tokens = excluded.reasoning_tokens,
           srt_content = excluded.srt_content,
           updated_at = datetime('now')`
       )
@@ -179,6 +202,9 @@ export class SubtitleDB {
         rec.sync_offset,
         rec.cue_count,
         rec.duration_ms ?? null,
+        rec.input_tokens ?? 0,
+        rec.output_tokens ?? 0,
+        rec.reasoning_tokens ?? 0,
         rec.srt_content
       );
   }
@@ -221,21 +247,29 @@ export class SubtitleDB {
       durationMs?: number | null;
       error?: string | null;
       resetLogs?: boolean;
+      inputTokens?: number;
+      outputTokens?: number;
+      reasoningTokens?: number;
     } = {}
   ) {
     this.db
       .query(
-        `INSERT INTO jobs (video_id, target_lang, show_title, status, started_at, finished_at, duration_ms, error, logs, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', datetime('now'))
-         ON CONFLICT(video_id, target_lang) DO UPDATE SET
-           show_title = CASE WHEN excluded.show_title != '' THEN excluded.show_title ELSE jobs.show_title END,
-           status = excluded.status,
-           started_at = COALESCE(excluded.started_at, jobs.started_at),
-           finished_at = excluded.finished_at,
-           duration_ms = excluded.duration_ms,
-           error = excluded.error,
-           logs = CASE WHEN ? = 1 THEN '[]' ELSE jobs.logs END,
-           updated_at = datetime('now')`
+        `INSERT INTO jobs (
+          video_id, target_lang, show_title, status, started_at, finished_at, duration_ms,
+          input_tokens, output_tokens, reasoning_tokens, error, logs, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', datetime('now'))
+        ON CONFLICT(video_id, target_lang) DO UPDATE SET
+          show_title = CASE WHEN excluded.show_title != '' THEN excluded.show_title ELSE jobs.show_title END,
+          status = excluded.status,
+          started_at = COALESCE(excluded.started_at, jobs.started_at),
+          finished_at = excluded.finished_at,
+          duration_ms = excluded.duration_ms,
+          input_tokens = CASE WHEN ? = 1 THEN 0 WHEN ? >= 0 THEN ? ELSE jobs.input_tokens END,
+          output_tokens = CASE WHEN ? = 1 THEN 0 WHEN ? >= 0 THEN ? ELSE jobs.output_tokens END,
+          reasoning_tokens = CASE WHEN ? = 1 THEN 0 WHEN ? >= 0 THEN ? ELSE jobs.reasoning_tokens END,
+          error = excluded.error,
+          logs = CASE WHEN ? = 1 THEN '[]' ELSE jobs.logs END,
+          updated_at = datetime('now')`
       )
       .run(
         videoId,
@@ -245,9 +279,38 @@ export class SubtitleDB {
         opts.startedAt ?? null,
         opts.finishedAt ?? null,
         opts.durationMs ?? null,
+        opts.inputTokens ?? 0,
+        opts.outputTokens ?? 0,
+        opts.reasoningTokens ?? 0,
         opts.error ?? null,
+        opts.resetLogs ? 1 : 0,
+        opts.inputTokens ?? -1,
+        opts.inputTokens ?? 0,
+        opts.resetLogs ? 1 : 0,
+        opts.outputTokens ?? -1,
+        opts.outputTokens ?? 0,
+        opts.resetLogs ? 1 : 0,
+        opts.reasoningTokens ?? -1,
+        opts.reasoningTokens ?? 0,
         opts.resetLogs ? 1 : 0
       );
+  }
+
+  addJobTokens(
+    videoId: string,
+    targetLang: string,
+    delta: { input: number; output: number; reasoning: number }
+  ) {
+    this.db
+      .query(
+        `UPDATE jobs
+         SET input_tokens = input_tokens + ?,
+             output_tokens = output_tokens + ?,
+             reasoning_tokens = reasoning_tokens + ?,
+             updated_at = datetime('now')
+         WHERE video_id = ? AND target_lang = ?`
+      )
+      .run(delta.input, delta.output, delta.reasoning, videoId, targetLang);
   }
 
   appendJobLog(videoId: string, targetLang: string, msg: string) {

@@ -197,6 +197,7 @@ export class TranslationManager {
         glossary: existingGlossary,
         signal,
         onLog: log,
+        onTokens: (delta) => this.db.addJobTokens(opts.videoId, this.config.targetLang, delta),
       });
 
       if (signal.aborted) throw new Error("CANCELLED");
@@ -221,14 +222,24 @@ export class TranslationManager {
         sync_offset: source.syncOffset,
         cue_count: source.cues.length,
         duration_ms: durationMs,
+        input_tokens: translated.tokens.input,
+        output_tokens: translated.tokens.output,
+        reasoning_tokens: translated.tokens.reasoning,
         srt_content: srtContent,
       });
-      log(`Salvo no SQLite (${source.cues.length} falas) em ${(durationMs / 1000).toFixed(1)}s`);
+      const tokTotal =
+        translated.tokens.input + translated.tokens.output + translated.tokens.reasoning;
+      log(
+        `Salvo no SQLite (${source.cues.length} falas) em ${(durationMs / 1000).toFixed(1)}s · total ${(tokTotal / 1000).toFixed(1)}k tokens`
+      );
       this.db.setJobStatus(opts.videoId, this.config.targetLang, "done", {
         showTitle: source.showTitle,
         startedAt: t0,
         finishedAt,
         durationMs,
+        inputTokens: translated.tokens.input,
+        outputTokens: translated.tokens.output,
+        reasoningTokens: translated.tokens.reasoning,
         error: null,
       });
 

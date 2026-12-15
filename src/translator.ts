@@ -2,9 +2,27 @@ import { createOpencodeClient, type OpencodeClient } from "@opencode-ai/sdk";
 import type { AppConfig } from "./config";
 import type { Cue } from "./parser";
 
+export interface TokenUsage {
+  input: number;
+  output: number;
+  reasoning: number;
+}
+
 export interface TranslationOutput {
   translations: Map<number, string>;
   glossary?: string;
+  tokens: TokenUsage;
+}
+
+interface PromptResult {
+  text: string;
+  finish?: string;
+  tokens: TokenUsage;
+}
+
+function fmtTok(n: number): string {
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+  return String(n);
 }
 
 interface ManagedServer {
@@ -232,7 +250,7 @@ CORE RULES:
     userText: string,
     title: string,
     signal?: AbortSignal
-  ): Promise<{ text: string; finish?: string }> {
+  ): Promise<PromptResult> {
     if (signal?.aborted) throw new Error("CANCELLED");
     const headers = authHeaders(srv.password);
     const noTimeoutFetch = (url: string, init: RequestInit) => {
@@ -303,6 +321,7 @@ CORE RULES:
         data?: Array<{
           type?: string;
           finish?: string;
+          tokens?: { input?: number; output?: number; reasoning?: number };
           content?: Array<{ type?: string; text?: string }>;
         }>;
       };
@@ -316,7 +335,13 @@ CORE RULES:
       if (!text) {
         throw new Error(`OpenCode v2 returned empty assistant text.`);
       }
-      return { text, finish: assistantMsg?.finish };
+      const rawTok = assistantMsg?.tokens ?? {};
+      const tokens: TokenUsage = {
+        input: Number(rawTok.input ?? 0),
+        output: Number(rawTok.output ?? 0),
+        reasoning: Number(rawTok.reasoning ?? 0),
+      };
+      return { text, finish: assistantMsg?.finish, tokens };
     } finally {
       signal?.removeEventListener("abort", onAbort);
       fetch(`${srv.url}/api/session/${sessionId}`, { method: "DELETE", headers }).catch(() => {});
@@ -370,13 +395,16 @@ CORE RULES:
     userText: string,
     title: string,
     signal?: AbortSignal
-  ): Promise<{ text: string; finish?: string }> {
+  ): Promise<PromptResult> {
     if (signal?.aborted) throw new Error("CANCELLED");
     const srv = await this.ensureServer();
     if (srv.apiMode === "v2") {
       return this.promptV2(srv, instructions, userText, title, signal);
     }
-    return { text: await this.promptV1(srv, instructions, userText, title) };
+    return {
+      text: await this.promptV1(srv, instructions, userText, title),
+      tokens: { input: 0, output: 0, reasoning: 0 },
+    };
   }
 
   private parsePipeResponse(raw: string): {
@@ -418,83 +446,140 @@ CORE RULES:
     glossary: string | null;
     signal?: AbortSignal;
     onLog?: (msg: string) => void;
+    onTokens?: (delta: TokenUsage) => void;
   }): Promise<TranslationOutput> {
     const log = opts.onLog ?? (() => {});
+    const onTokens = opts.onTokens ?? (() => {});
     const allTranslations = new Map<number, string>();
+    const totalTokens: TokenUsage = { input: 0, output: 0, reasoning: 0 };
     let extractedGlossary: string | undefined;
 
+    const recordTokens = (t: TokenUsage) => {
+      totalTokens.input += t.input;
+      totalTokens.output += t.output;
+      totalTokens.reasoning += t.reasoning;
+      if (t.input || t.output || t.reasoning) onTokens(t);
+    };
+
     const batchSize = this.config.maxCuesPerCall;
-    const batches: Cue[][] = [];
+    const batches: Array<{ index: number; cues: Cue[]; prevContext: Cue[] }> = [];
     for (let i = 0; i < opts.cues.length; i += batchSize) {
-      batches.push(opts.cues.slice(i, i + batchSize));
+      batches.push({
+        index: batches.length,
+        cues: opts.cues.slice(i, i + batchSize),
+        prevContext: opts.cues.slice(Math.max(0, i - 3), i),
+      });
     }
 
     let activeGlossary = opts.glossary;
-    for (let bi = 0; bi < batches.length; bi++) {
+
+    const runBatch = async (
+      b: { index: number; cues: Cue[]; prevContext: Cue[] },
+      glossary: string | null,
+      wantGlossary: boolean
+    ) => {
       if (opts.signal?.aborted) throw new Error("CANCELLED");
-      const batch = batches[bi];
-      const wantGlossary = !activeGlossary && bi === 0;
       const instructions = this.buildInstructions(
         opts.showTitle,
         opts.sourceLang,
-        activeGlossary,
+        glossary,
         wantGlossary
       );
-      const userPrompt = `Translate ALL ${batch.length} subtitle cues below into natural, integral ${this.config.targetLang}:\n\n${this.encodeCues(batch)}`;
+      const ctxBlock =
+        b.prevContext.length > 0
+          ? `READ-ONLY CONTEXT (previous lines for continuity — DO NOT output these IDs):\n${this.encodeCues(b.prevContext)}\n\n`
+          : "";
+      const userPrompt = `${ctxBlock}Translate ALL ${b.cues.length} subtitle cues below into natural, integral ${this.config.targetLang}:\n\n${this.encodeCues(b.cues)}`;
 
-      log(
-        `Enviando ${batch.length} falas para ${this.config.opencodeProvider}/${this.config.opencodeModel}` +
-          (batches.length > 1 ? ` (lote ${bi + 1}/${batches.length})` : "") +
-          "..."
-      );
       const resp = await this.promptOnce(
         instructions,
         userPrompt,
-        `sub:${opts.videoId}:b${bi + 1}`,
+        `sub:${opts.videoId}:b${b.index + 1}`,
         opts.signal
       );
+      recordTokens(resp.tokens);
       const parsed = this.parsePipeResponse(resp.text);
+      const validIds = new Set(b.cues.map((c) => c.id));
+      let matched = 0;
       for (const [id, text] of parsed.map) {
-        allTranslations.set(id, text);
+        if (validIds.has(id)) {
+          allTranslations.set(id, text);
+          matched++;
+        }
       }
       log(
-        `Lote ${bi + 1}/${batches.length}: ${parsed.map.size}/${batch.length} falas traduzidas` +
+        `Lote ${b.index + 1}/${batches.length}: ${matched}/${b.cues.length} falas` +
+          ` · tokens in ${fmtTok(resp.tokens.input)} / out ${fmtTok(resp.tokens.output)} / think ${fmtTok(resp.tokens.reasoning)}` +
           (resp.finish && resp.finish !== "stop" ? ` (finish=${resp.finish})` : "")
       );
-      if (parsed.glossary) {
-        extractedGlossary = parsed.glossary;
-        activeGlossary = parsed.glossary;
-        log("Glossário da série extraído e salvo para consistência");
+      return parsed.glossary;
+    };
+
+    if (activeGlossary || batches.length === 1) {
+      // Glossary already exists (or single batch) -> spawn ALL batch agents in parallel!
+      log(
+        `Disparando ${batches.length} agente${batches.length > 1 ? "s" : ""} em paralelo (${opts.cues.length} falas) em ${this.config.opencodeProvider}/${this.config.opencodeModel}...`
+      );
+      const glossaries = await Promise.all(
+        batches.map((b) => runBatch(b, activeGlossary, !activeGlossary && b.index === 0))
+      );
+      if (!activeGlossary && glossaries[0]) {
+        extractedGlossary = glossaries[0];
+        activeGlossary = glossaries[0];
+        log("Glossário da série extraído e salvo");
       }
+    } else {
+      // Brand new series: run batch 1 first to establish glossary, then fan out batches 2..N in parallel!
+      log(
+        `Lote 1/${batches.length} rodando primeiro para gerar o glossário (${batches[0].cues.length} falas)...`
+      );
+      const g = await runBatch(batches[0], null, true);
+      if (g) {
+        extractedGlossary = g;
+        activeGlossary = g;
+        log("Glossário da série extraído — disparando lotes restantes em paralelo");
+      }
+      const rest = batches.slice(1);
+      log(`Disparando ${rest.length} agentes em paralelo (lotes 2..${batches.length})...`);
+      await Promise.all(rest.map((b) => runBatch(b, activeGlossary, false)));
     }
 
-    // Automatic chunked recovery pass for ANY missing cues (up to 2 passes)
+    // Automatic parallel chunked recovery pass for ANY missing cues (up to 2 passes)
     for (let pass = 1; pass <= 2; pass++) {
       if (opts.signal?.aborted) break;
       const missing = opts.cues.filter((c) => !allTranslations.has(c.id));
       if (missing.length === 0) break;
-      log(`Recuperando ${missing.length} falas faltantes (tentativa ${pass})...`);
+      log(`Recuperando ${missing.length} falas faltantes em paralelo (tentativa ${pass})...`);
       const retryBatchSize = 100;
+      const subBatches: Cue[][] = [];
       for (let i = 0; i < missing.length; i += retryBatchSize) {
-        if (opts.signal?.aborted) break;
-        const sub = missing.slice(i, i + retryBatchSize);
-        const instructions = this.buildInstructions(
-          opts.showTitle,
-          opts.sourceLang,
-          activeGlossary,
-          false
-        );
-        const resp = await this.promptOnce(
-          instructions,
-          `Translate these ${sub.length} missing subtitle cues into natural, integral ${this.config.targetLang}:\n\n${this.encodeCues(sub)}`,
-          `sub:${opts.videoId}:r${pass}_${i}`,
-          opts.signal
-        );
-        const parsed = this.parsePipeResponse(resp.text);
-        for (const [id, text] of parsed.map) {
-          allTranslations.set(id, text);
-        }
+        subBatches.push(missing.slice(i, i + retryBatchSize));
       }
+      await Promise.all(
+        subBatches.map(async (sub, idx) => {
+          if (opts.signal?.aborted) return;
+          const instructions = this.buildInstructions(
+            opts.showTitle,
+            opts.sourceLang,
+            activeGlossary,
+            false
+          );
+          const resp = await this.promptOnce(
+            instructions,
+            `Translate these ${sub.length} missing subtitle cues into natural, integral ${this.config.targetLang}:\n\n${this.encodeCues(sub)}`,
+            `sub:${opts.videoId}:r${pass}_${idx}`,
+            opts.signal
+          );
+          recordTokens(resp.tokens);
+          const parsed = this.parsePipeResponse(resp.text);
+          for (const [id, text] of parsed.map) {
+            allTranslations.set(id, text);
+          }
+          log(
+            `Recuperação ${pass}.${idx + 1}: +${parsed.map.size} falas · tokens in ${fmtTok(resp.tokens.input)} / out ${fmtTok(resp.tokens.output)} / think ${fmtTok(resp.tokens.reasoning)}`
+          );
+        })
+      );
       log(`Após recuperação ${pass}: ${allTranslations.size}/${opts.cues.length} falas traduzidas`);
     }
 
@@ -505,6 +590,6 @@ CORE RULES:
       );
     }
 
-    return { translations: allTranslations, glossary: extractedGlossary };
+    return { translations: allTranslations, glossary: extractedGlossary, tokens: totalTokens };
   }
 }
