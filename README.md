@@ -1,5 +1,8 @@
 # stremio-sub-translator
 
+This project was vibe coded. All tho i looked at code, it may have some nonsense i didn't catch.
+I made this for myself, i do not endorse the use of it.
+
 A local Stremio subtitle addon & web dashboard that translates original-language subtitles into natural, **integral** Portuguese (or any target language) using **Bun**, **Hono** (`hono/jsx/dom` + `hono/css`), **Drizzle ORM + `drizzle-zod`** (on `bun:sqlite`), **BullMQ + Redis**, and pluggable LLM backends (**OpenCode** or **Pi AI** across 44+ providers).
 
 Paste a Stremio link or search a show to translate full seasons, or play directly in Stremio. Translated subtitles are cached in SQLite with a shared per-series glossary.
